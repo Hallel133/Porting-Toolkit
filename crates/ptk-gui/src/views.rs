@@ -40,10 +40,10 @@ const RESOLUTIONS: &[Option<u32>] = &[
 
 fn risk_color(r: &str) -> Color32 {
     match r {
-        "low" => GREEN,
-        "medium" => WARN,
-        "high" => ERROR,
-        _ => TEXT_WEAK,
+        "low" => pal().success,
+        "medium" => pal().warning,
+        "high" => pal().danger,
+        _ => pal().text_muted,
     }
 }
 
@@ -187,8 +187,8 @@ fn empty_state(ui: &mut Ui, icon: &str, title: &str, text: &str) {
     card(ui, |ui| {
         ui.vertical_centered(|ui| {
             ui.add_space(18.0);
-            ui.label(RichText::new(icon).size(40.0).color(TEXT_FAINT));
-            ui.label(RichText::new(title).size(19.0).color(TEXT));
+            ui.label(RichText::new(icon).size(40.0).color(pal().text_faint));
+            ui.label(RichText::new(title).size(19.0).color(pal().text));
             hint(ui, text);
             ui.add_space(14.0);
         });
@@ -229,14 +229,14 @@ impl App {
             return;
         }
         egui::Frame::new()
-            .fill(ERROR.gamma_multiply(0.12))
-            .stroke(egui::Stroke::new(1.0_f32, ERROR.gamma_multiply(0.5)))
+            .fill(pal().danger.gamma_multiply(0.12))
+            .stroke(egui::Stroke::new(1.0_f32, pal().danger.gamma_multiply(0.5)))
             .corner_radius(egui::CornerRadius::same(10))
             .inner_margin(egui::Margin::symmetric(14, 8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("●").color(ERROR));
+                    ui.label(RichText::new("●").color(pal().danger));
                     ui.label(format!("Not saved: {err}"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         self.command_button(ui, Command::Revert, "Revert", false);
@@ -269,7 +269,7 @@ impl App {
                         ui.selectable_value(&mut self.sort, ProjectSort::Name, "Name");
                         ui.selectable_value(&mut self.sort, ProjectSort::Engine, "Engine");
                     });
-                ui.label(RichText::new("Sort:").color(TEXT_WEAK));
+                ui.label(RichText::new("Sort:").color(pal().text_muted));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.filter)
                         .hint_text("🔍  Filter projects")
@@ -294,8 +294,8 @@ impl App {
                 ui.available_width() - actions_w - 12.0
             };
             egui::Frame::new()
-                .fill(rgb(12, 23, 41))
-                .stroke(egui::Stroke::new(1.0_f32, BORDER))
+                .fill(pal().track)
+                .stroke(egui::Stroke::new(1.0_f32, pal().border))
                 .corner_radius(egui::CornerRadius::same(8))
                 .show(ui, |ui| {
                     // The list stacks top to bottom inside the horizontal row.
@@ -327,10 +327,9 @@ impl App {
     fn no_projects(&mut self, ui: &mut Ui) {
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() / 2.0 - 120.0).max(20.0));
-            let cell = ((ui.available_width() - 40.0) / 72.0).clamp(2.0, 4.0);
-            widgets::wordmark(ui, cell);
+            widgets::wordmark(ui, DISPLAY + 6.0);
             ui.add_space(16.0);
-            ui.label(RichText::new("You don't have any projects yet.").size(17.0).color(TEXT));
+            ui.label(RichText::new("You don't have any projects yet.").size(17.0).color(pal().text));
             hint(ui, "Import a game you own (folder, .app, .exe, .zip, .deb or .dmg) to start porting it.");
             ui.add_space(10.0);
             ui.horizontal(|ui| {
@@ -350,12 +349,16 @@ impl App {
         let selected = self.selected.as_deref() == Some(row.path.as_path());
         let p = ui.painter();
         if selected {
-            p.rect_filled(rect.shrink(3.0), egui::CornerRadius::same(6), SELECTION);
+            p.rect_filled(
+                rect.shrink(3.0),
+                egui::CornerRadius::same(6),
+                pal().selection,
+            );
         } else if response.hovered() {
             p.rect_filled(
                 rect.shrink(3.0),
                 egui::CornerRadius::same(6),
-                HOVER.gamma_multiply(0.6),
+                pal().hover.gamma_multiply(0.6),
             );
         }
         // Favorite star.
@@ -373,11 +376,11 @@ impl App {
             if fav { "★" } else { "☆" },
             17.0,
             if fav {
-                YELLOW
+                pal().yellow
             } else if star_resp.hovered() {
-                TEXT
+                pal().text
             } else {
-                TEXT_FAINT
+                pal().text_faint
             },
         );
         // Engine icon.
@@ -388,9 +391,9 @@ impl App {
         }
         let text_x = icon.max.x + 14.0;
         let name_color = if row.missing {
-            TEXT_FAINT
+            pal().text_faint
         } else {
-            Color32::WHITE
+            pal().text
         };
         p.text(
             egui::pos2(text_x, rect.min.y + 22.0),
@@ -411,9 +414,9 @@ impl App {
             ),
             egui::FontId::proportional(12.5),
             if row.missing {
-                ERROR.gamma_multiply(0.8)
+                pal().danger.gamma_multiply(0.8)
             } else {
-                TEXT_WEAK
+                pal().text_muted
             },
         );
         // Right side: engine and when it changed.
@@ -427,7 +430,7 @@ impl App {
             egui::Align2::RIGHT_CENTER,
             when,
             egui::FontId::proportional(12.5),
-            TEXT_FAINT,
+            pal().text_faint,
         );
         if let Some(title) = &row.title {
             let engine = row.engine.clone().unwrap_or_else(|| "not scanned".into());
@@ -436,7 +439,7 @@ impl App {
                 egui::Align2::RIGHT_CENTER,
                 format!("{title} · {engine}"),
                 egui::FontId::proportional(12.5),
-                LIGHT_BLUE,
+                pal().accent,
             );
         }
         if star_resp.clicked() {
@@ -530,9 +533,9 @@ impl App {
             ui,
             &mut self.market_tab,
             &[
-                (MarketTab::Browse, "Browse", FOCUS),
-                (MarketTab::Installed, "Installed", FOCUS),
-                (MarketTab::Publish, "Publish", FOCUS),
+                (MarketTab::Browse, "Browse", pal().accent),
+                (MarketTab::Installed, "Installed", pal().accent),
+                (MarketTab::Publish, "Publish", pal().accent),
             ],
         );
         ui.add_space(14.0);
@@ -559,9 +562,9 @@ impl App {
         let mut install = None;
         card(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("🔌").size(30.0).color(TEAL));
+                ui.label(RichText::new("🔌").size(30.0).color(pal().teal));
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("Built by the community").size(18.0).strong().color(Color32::WHITE));
+                    ui.label(RichText::new("Built by the community").size(18.0).strong().color(pal().text));
                     hint(ui, "Game ports are ready-made porting projects: settings, recipes and patches for a game. Import plugins read engines, export plugins build for platforms, and SDKs add new platforms.");
                     hint(ui, "A port never contains the game. You play it with your own copy, which the port checks against its SHA-256 hashes.");
                 });
@@ -614,7 +617,7 @@ impl App {
                 let e = e.clone();
                 card(ui, |ui| {
                     card_title(ui, "The marketplace could not be loaded");
-                    widgets::message(ui, WARN, &e);
+                    widgets::message(ui, pal().warning, &e);
                     hint(
                         ui,
                         &format!(
@@ -650,7 +653,7 @@ impl App {
                             RichText::new(format!(
                                 "Export plugins for {name} that build for {target}"
                             ))
-                            .color(TEAL),
+                            .color(pal().teal),
                         );
                         if ui.small_button("Show everything").clicked() {
                             clear = true;
@@ -660,7 +663,7 @@ impl App {
                         let how = route.map(|r| r.how).unwrap_or("");
                         widgets::message(
                             ui,
-                            WARN,
+                            pal().warning,
                             &format!(
                                 "No plugin in the Marketplace exports {name} to {target}. {how}"
                             ),
@@ -687,7 +690,7 @@ impl App {
                         .collect();
                     widgets::message(
                         ui,
-                        FOCUS,
+                        pal().accent,
                         &format!(
                             "⬆ {} update(s) available: {}",
                             names.len(),
@@ -749,13 +752,13 @@ impl App {
                                     EntryKind::Sdk => "🧩",
                                     EntryKind::Project => "📦",
                                 };
-                                ui.label(RichText::new(icon).size(22.0).color(TEAL));
+                                ui.label(RichText::new(icon).size(22.0).color(pal().teal));
                                 ui.vertical(|ui| {
                                     ui.label(
                                         RichText::new(&e.name)
                                             .size(15.0)
                                             .strong()
-                                            .color(Color32::WHITE),
+                                            .color(pal().text),
                                     );
                                     ui.label(
                                         RichText::new(format!(
@@ -768,7 +771,7 @@ impl App {
                                             e.version
                                         ))
                                         .size(11.5)
-                                        .color(TEXT_WEAK),
+                                        .color(pal().text_muted),
                                     );
                                 });
                             });
@@ -776,20 +779,20 @@ impl App {
                                 hint(ui, &e.description);
                             }
                             ui.horizontal_wrapped(|ui| {
-                                badge(ui, e.kind.label(), FOCUS);
+                                badge(ui, e.kind.label(), pal().accent);
                                 if e.reviewed {
-                                    badge(ui, "✔ reviewed", GREEN);
+                                    badge(ui, "✔ reviewed", pal().success);
                                 } else {
-                                    badge(ui, "not reviewed", TEXT_FAINT);
+                                    badge(ui, "not reviewed", pal().text_faint);
                                 }
                                 for t in e.engines.iter().chain(&e.targets).take(4) {
-                                    badge(ui, t, LIGHT_BLUE);
+                                    badge(ui, t, pal().accent);
                                 }
                                 if let Some(u) = &update {
                                     badge(
                                         ui,
                                         &format!("⬆ v{} → v{}", u.installed, u.available),
-                                        FOCUS,
+                                        pal().accent,
                                     );
                                 }
                             });
@@ -805,7 +808,7 @@ impl App {
                                         } else {
                                             format!("✔ Installed (v{version})")
                                         };
-                                        ui.label(RichText::new(text).color(GREEN));
+                                        ui.label(RichText::new(text).color(pal().success));
                                         if ui.small_button("Manage").clicked() {
                                             manage = true;
                                         }
@@ -856,9 +859,9 @@ impl App {
             }
             for s in &sdks {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("🧩").color(TEAL));
-                    ui.label(RichText::new(&s.name).strong().color(Color32::WHITE));
-                    ui.label(RichText::new(format!("v{}", s.version)).color(TEXT_WEAK));
+                    ui.label(RichText::new("🧩").color(pal().teal));
+                    ui.label(RichText::new(&s.name).strong().color(pal().text));
+                    ui.label(RichText::new(format!("v{}", s.version)).color(pal().text_muted));
                 });
             }
         });
@@ -871,14 +874,14 @@ impl App {
             0 => {
                 card(ui, |ui| {
                     ui.horizontal(|ui| {
-                        badge(ui, "1", FOCUS);
+                        badge(ui, "1", pal().accent);
                         card_title(ui, "Create");
                     });
                     hint(
                         ui,
                         "Start from a template. An SDK holds ptk-sdk.toml, targets/*.toml (your platforms) and plugins/ (their exporters).",
                     );
-                    ui.label(RichText::new("New SDK").color(TEXT_WEAK));
+                    ui.label(RichText::new("New SDK").color(pal().text_muted));
                     widgets::path_field(
                         ui,
                         &mut self.sdk_new_dir,
@@ -892,7 +895,7 @@ impl App {
                         self.create_sdk(ui.ctx());
                     }
                     ui.add_space(6.0);
-                    ui.label(RichText::new("New plugin").color(TEXT_WEAK));
+                    ui.label(RichText::new("New plugin").color(pal().text_muted));
                     widgets::path_field(ui, &mut self.plugin_new_dir, "new folder", Pick::Folder);
                     ui.horizontal(|ui| {
                         ui.radio_value(&mut self.plugin_kind_export, false, "Import");
@@ -909,7 +912,7 @@ impl App {
             1 => {
                 card(ui, |ui| {
                     ui.horizontal(|ui| {
-                        badge(ui, "2", FOCUS);
+                        badge(ui, "2", pal().accent);
                         card_title(ui, "Validate & package");
                     });
                     hint(
@@ -930,7 +933,7 @@ impl App {
             _ => {
                 card(ui, |ui| {
                     ui.horizontal(|ui| {
-                        badge(ui, "3", FOCUS);
+                        badge(ui, "3", pal().accent);
                         card_title(ui, "Submit");
                     });
                     hint(
@@ -940,7 +943,9 @@ impl App {
                     let is_port =
                         matches!(&self.published, Some(Ok(p)) if p.kind == EntryKind::Project);
                     if is_port {
-                        ui.label(RichText::new("Where players get the game").color(TEXT_WEAK));
+                        ui.label(
+                            RichText::new("Where players get the game").color(pal().text_muted),
+                        );
                         ui.add(
                             egui::TextEdit::singleline(&mut self.submit_store)
                                 .hint_text("https://store.steampowered.com/app/…")
@@ -972,7 +977,7 @@ impl App {
         });
         match self.published.clone() {
             None => {}
-            Some(Err(e)) => widgets::message(ui, ERROR, &e),
+            Some(Err(e)) => widgets::message(ui, pal().danger, &e),
             Some(Ok(p)) => {
                 card(ui, |ui| {
                     card_title(ui, &format!("✔ {} {} is ready", p.kind.label(), p.entry.id));
@@ -988,11 +993,11 @@ impl App {
                             );
                         });
                     for w in &p.warnings {
-                        ui.label(RichText::new(format!("▲ {w}")).color(WARN));
+                        ui.label(RichText::new(format!("▲ {w}")).color(pal().warning));
                     }
                     let mut json = serde_json::to_string_pretty(&p.entry).unwrap_or_default();
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Entry for index.json").color(TEXT_WEAK));
+                    ui.label(RichText::new("Entry for index.json").color(pal().text_muted));
                     ui.add(
                         egui::TextEdit::multiline(&mut json)
                             .code_editor()
@@ -1009,7 +1014,7 @@ impl App {
         let mut cancel = false;
         match &self.submit_plan {
             None => {}
-            Some(Err(e)) => widgets::message(ui, ERROR, e),
+            Some(Err(e)) => widgets::message(ui, pal().danger, e),
             Some(Ok(plan)) => {
                 ui.add_space(12.0);
                 card(ui, |ui| {
@@ -1048,7 +1053,11 @@ impl App {
                                 format!("{} → {}", plan.branch, plan.upstream),
                             );
                         });
-                    widgets::message(ui, WARN, "The release and the pull request are public.");
+                    widgets::message(
+                        ui,
+                        pal().warning,
+                        "The release and the pull request are public.",
+                    );
                     ui.horizontal(|ui| {
                         publish_now = primary(ui, self.busy.is_none(), "Publish now").clicked();
                         cancel = ui.button("Cancel").clicked();
@@ -1061,13 +1070,13 @@ impl App {
                 let url = url.clone();
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    widgets::message(ui, GREEN, "✔ Pull request opened");
+                    widgets::message(ui, pal().success, "✔ Pull request opened");
                     if ui.link(&url).clicked() {
                         crate::app::open_url(&url);
                     }
                 });
             }
-            Some(Err(e)) => widgets::message(ui, ERROR, e),
+            Some(Err(e)) => widgets::message(ui, pal().danger, e),
             None => {}
         }
         if publish_now {
@@ -1169,13 +1178,15 @@ impl App {
                     match ptk_core::routes::route_for(engine.as_deref()) {
                         Some(r) => {
                             ui.horizontal_wrapped(|ui| {
-                                ui.label(RichText::new(r.name).size(18.0).strong().color(TEAL));
+                                ui.label(
+                                    RichText::new(r.name).size(18.0).strong().color(pal().teal),
+                                );
                                 badge(ui, r.kind.label(), route_color(r));
                             });
                             ui.label(r.how);
                             if let (Some(name), Some(url)) = (r.runtime, r.runtime_url) {
                                 ui.horizontal_wrapped(|ui| {
-                                    ui.label(RichText::new("Runtime:").color(TEXT_WEAK));
+                                    ui.label(RichText::new("Runtime:").color(pal().text_muted));
                                     ui.hyperlink_to(name, url);
                                 });
                             }
@@ -1189,7 +1200,7 @@ impl App {
                                         RichText::new(format!(
                                             "✔ The {plugin} plugin is installed"
                                         ))
-                                        .color(GREEN),
+                                        .color(pal().success),
                                     );
                                 } else if ui
                                     .button(format!("Get the {plugin} plugin in the Marketplace"))
@@ -1207,14 +1218,18 @@ impl App {
                     match &self.import_result {
                         Some(Ok(r)) => {
                             ui.add_space(6.0);
-                            ui.label(RichText::new(format!("✔ {}", r.summary)).color(GREEN));
+                            ui.label(
+                                RichText::new(format!("✔ {}", r.summary)).color(pal().success),
+                            );
                             for w in &r.warnings {
-                                ui.label(RichText::new(format!("⚠ {w}")).color(WARN));
+                                ui.label(RichText::new(format!("⚠ {w}")).color(pal().warning));
                             }
                         }
                         Some(Err(e)) => {
                             ui.add_space(6.0);
-                            ui.label(RichText::new(format!("⚠ Import plugin: {e}")).color(WARN));
+                            ui.label(
+                                RichText::new(format!("⚠ Import plugin: {e}")).color(pal().warning),
+                            );
                         }
                         None => {}
                     }
@@ -1230,7 +1245,7 @@ impl App {
                         .spacing([14.0, 8.0])
                         .show(ui, |ui| {
                             for (id, name, plugin) in &rows {
-                                ui.label(RichText::new(name).color(Color32::WHITE))
+                                ui.label(RichText::new(name).color(pal().text))
                                     .on_hover_text(id);
                                 match plugin {
                                     Some((pname, builtin)) => {
@@ -1245,7 +1260,7 @@ impl App {
                                             badge(
                                                 ui,
                                                 &format!("{pname} · {tag}"),
-                                                if blocked { WARN } else { GREEN },
+                                                if blocked { pal().warning } else { pal().success },
                                             );
                                             let warnings: Vec<_> = problems
                                                 .iter()
@@ -1257,7 +1272,7 @@ impl App {
                                                 ui.label(
                                                     RichText::new(format!("✖ {}", p.message))
                                                         .size(12.0)
-                                                        .color(ERROR),
+                                                        .color(pal().danger),
                                                 );
                                                 if let Some(a) = &p.action {
                                                     ui.horizontal(|ui| {
@@ -1285,7 +1300,7 @@ impl App {
                                                         }
                                                     ))
                                                     .size(12.0)
-                                                    .color(WARN),
+                                                    .color(pal().warning),
                                                 )
                                                 .id_salt(("check-warnings", id))
                                                 .show(ui, |ui| {
@@ -1293,7 +1308,7 @@ impl App {
                                                         ui.label(
                                                             RichText::new(&p.message)
                                                                 .size(12.0)
-                                                                .color(WARN),
+                                                                .color(pal().warning),
                                                         );
                                                     }
                                                 });
@@ -1304,7 +1319,7 @@ impl App {
                                         // The installed exporters cover this engine,
                                         // just not this platform.
                                         ui.horizontal(|ui| {
-                                            badge(ui, "not possible for this engine", TEXT_FAINT)
+                                            badge(ui, "not possible for this engine", pal().text_faint)
                                                 .on_hover_text(format!(
                                                     "{} can be exported to: {}",
                                                     engine_name,
@@ -1336,11 +1351,11 @@ impl App {
                                             if let (false, Some(r)) = (portable, route) {
                                                 // No plugin can help: say why instead of
                                                 // sending the user shopping.
-                                                badge(ui, r.kind.label(), ERROR)
+                                                badge(ui, r.kind.label(), pal().danger)
                                                     .on_hover_text(r.how);
                                                 return;
                                             }
-                                            badge(ui, "no exporter", TEXT_FAINT);
+                                            badge(ui, "no exporter", pal().text_faint);
                                             if ui
                                                 .small_button("Find one")
                                                 .on_hover_text(format!(
@@ -1370,7 +1385,7 @@ impl App {
                     if !missing.is_empty() {
                         ui.add_space(6.0);
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new("Also possible:").color(TEXT_WEAK));
+                            ui.label(RichText::new("Also possible:").color(pal().text_muted));
                             for t in missing {
                                 let name = self
                                     .registry
@@ -1388,7 +1403,7 @@ impl App {
                         });
                     }
                     ui.add_space(10.0);
-                    ui.label(RichText::new("Output folder").color(TEXT_WEAK));
+                    ui.label(RichText::new("Output folder").color(pal().text_muted));
                     widgets::path_field(
                         ui,
                         &mut self.export_output,
@@ -1396,7 +1411,7 @@ impl App {
                         Pick::Folder,
                     );
                     egui::CollapsingHeader::new(
-                        RichText::new("Plugin settings").color(TEXT_WEAK),
+                        RichText::new("Plugin settings").color(pal().text_muted),
                     )
                     .id_salt("export-settings")
                     .show(ui, |ui| {
@@ -1465,7 +1480,7 @@ impl App {
                                     && (r.kind == ptk_core::routes::RouteKind::Retarget
                                         || matches!(r.engine, "unity" | "gamemaker"))
                             }) {
-                                ui.label(RichText::new(r.name).color(Color32::WHITE));
+                                ui.label(RichText::new(r.name).color(pal().text));
                                 let text = match r.kind {
                                     ptk_core::routes::RouteKind::Retarget => "yes",
                                     _ => "depends",
@@ -1483,12 +1498,12 @@ impl App {
                         .collect();
                     egui::CollapsingHeader::new(
                         RichText::new(format!("Depends on the build ({} engines)", depends.len()))
-                            .color(WARN),
+                            .color(pal().warning),
                     )
                     .id_salt("routes-depends")
                     .show(ui, |ui| {
                         for r in &depends {
-                            ui.label(RichText::new(r.name).color(Color32::WHITE))
+                            ui.label(RichText::new(r.name).color(pal().text))
                                 .on_hover_text(r.how);
                         }
                     });
@@ -1500,7 +1515,7 @@ impl App {
                             "With a Marketplace plugin ({} engines)",
                             with_plugin.len()
                         ))
-                        .color(TEAL),
+                        .color(pal().teal),
                     )
                     .id_salt("routes-plugins")
                     .show(ui, |ui| {
@@ -1509,12 +1524,12 @@ impl App {
                             .spacing([12.0, 4.0])
                             .show(ui, |ui| {
                                 for r in &with_plugin {
-                                    ui.label(RichText::new(r.name).color(Color32::WHITE))
+                                    ui.label(RichText::new(r.name).color(pal().text))
                                         .on_hover_text(r.how);
                                     ui.label(
                                         RichText::new(r.plugin.unwrap_or_default())
                                             .monospace()
-                                            .color(TEXT_WEAK),
+                                            .color(pal().text_muted),
                                     );
                                     ui.end_row();
                                 }
@@ -1568,12 +1583,7 @@ impl App {
         }
         self.export_results_card(ui);
         ui.add_space(14.0);
-        ui.label(
-            RichText::new("Share")
-                .size(17.0)
-                .strong()
-                .color(Color32::WHITE),
-        );
+        ui.label(RichText::new("Share").size(17.0).strong().color(pal().text));
         ui.add_space(6.0);
         let cols = columns_for(ui, 330.0, 3);
         card_grid(ui, 3, cols, |ui, i| match i {
@@ -1599,9 +1609,9 @@ impl App {
                 match r {
                     Ok(r) => {
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new("✔").color(GREEN));
-                            ui.label(RichText::new(&r.summary).strong().color(Color32::WHITE));
-                            badge(ui, target, LIGHT_BLUE);
+                            ui.label(RichText::new("✔").color(pal().success));
+                            ui.label(RichText::new(&r.summary).strong().color(pal().text));
+                            badge(ui, target, pal().accent);
                         });
                         ui.label(
                             RichText::new(match &r.build {
@@ -1614,13 +1624,13 @@ impl App {
                                 None => format!("{} {}", r.plugin_name, r.plugin_version),
                             })
                             .size(12.0)
-                            .color(TEXT_FAINT),
+                            .color(pal().text_faint),
                         );
                         for w in &r.warnings {
-                            ui.label(RichText::new(format!("⚠ {w}")).color(WARN));
+                            ui.label(RichText::new(format!("⚠ {w}")).color(pal().warning));
                         }
                         for n in &r.notes {
-                            ui.label(RichText::new(n).color(TEXT_WEAK));
+                            ui.label(RichText::new(n).color(pal().text_muted));
                         }
                         if let Some(a) = &r.assets {
                             assets_report(ui, a, &format!("assets-{i}"));
@@ -1644,10 +1654,10 @@ impl App {
                     }
                     Err(e) => {
                         ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new("✖").color(ERROR));
-                            badge(ui, target, LIGHT_BLUE);
+                            ui.label(RichText::new("✖").color(pal().danger));
+                            badge(ui, target, pal().accent);
                         });
-                        ui.label(RichText::new(e).color(ERROR));
+                        ui.label(RichText::new(e).color(pal().danger));
                         // A third party's terms (Unity's player): the user accepts
                         // them here once, and the plugin remembers it.
                         if e.contains("accept_unity_terms=true") {
@@ -1704,11 +1714,11 @@ impl App {
             ui,
             &mut self.settings_tab,
             &[
-                (SettingsTab::Defaults, "Defaults", FOCUS),
-                (SettingsTab::Environment, "Environment", FOCUS),
-                (SettingsTab::Marketplace, "Marketplace", FOCUS),
-                (SettingsTab::Targets, "Targets", FOCUS),
-                (SettingsTab::About, "About", FOCUS),
+                (SettingsTab::Defaults, "Defaults", pal().accent),
+                (SettingsTab::Environment, "Environment", pal().accent),
+                (SettingsTab::Marketplace, "Marketplace", pal().accent),
+                (SettingsTab::Targets, "Targets", pal().accent),
+                (SettingsTab::About, "About", pal().accent),
             ],
         );
         ui.add_space(14.0);
@@ -1885,11 +1895,11 @@ impl App {
                                 ui.painter().rect(
                                     rect,
                                     egui::CornerRadius::same(10),
-                                    INPUT,
-                                    egui::Stroke::new(1.0_f32, BORDER),
+                                    pal().track,
+                                    egui::Stroke::new(1.0_f32, pal().border),
                                     egui::StrokeKind::Inside,
                                 );
-                                widgets::centered_text(ui, rect, "+", 26.0, TEXT_FAINT);
+                                widgets::centered_text(ui, rect, "+", 26.0, pal().text_faint);
                             }
                         }
                         if resp
@@ -1904,7 +1914,7 @@ impl App {
                                     ArtKind::Icon => "Icon",
                                     ArtKind::Poster => "Poster",
                                 })
-                                .color(TEXT_WEAK),
+                                .color(pal().text_muted),
                             );
                             if chosen && ui.small_button("✖").on_hover_text("Remove").clicked() {
                                 action = Some((kind, false));
@@ -1940,7 +1950,7 @@ impl App {
                 .num_columns(2)
                 .spacing([18.0, 8.0])
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Title").color(TEXT_WEAK));
+                    ui.label(RichText::new("Title").color(pal().text_muted));
                     let mut title = m.game.title.clone().unwrap_or_default();
                     let w = (ui.available_width() - 130.0).max(160.0);
                     if ui
@@ -1958,7 +1968,7 @@ impl App {
                                 .engine_label()
                                 .unwrap_or_else(|| "not scanned yet".into()),
                         )
-                        .color(TEAL),
+                        .color(pal().teal),
                     );
                     kv(
                         ui,
@@ -1975,7 +1985,7 @@ impl App {
                             format!("{} files, {}", m.source_files.len(), human_size(total))
                         },
                     );
-                    ui.label(RichText::new("Game license").color(TEXT_WEAK));
+                    ui.label(RichText::new("Game license").color(pal().text_muted));
                     let current = m.game.content_license.clone().unwrap_or_default();
                     let shown = CONTENT_LICENSES
                         .iter()
@@ -1999,7 +2009,7 @@ impl App {
             if m.allows_redistribution() {
                 widgets::message(
                     ui,
-                    GREEN,
+                    pal().success,
                     "The game's own license allows redistribution, so its files may be packed.",
                 );
             } else {
@@ -2043,7 +2053,7 @@ impl App {
             egui::CollapsingHeader::new(
                 RichText::new("Project details")
                     .size(15.0)
-                    .color(Color32::WHITE),
+                    .color(pal().text),
             )
             .id_salt("project-details")
             .show(ui, |ui| {
@@ -2053,7 +2063,7 @@ impl App {
                     .show(ui, |ui| {
                         let w = (ui.available_width() - 110.0).max(160.0);
                         let field = |ui: &mut Ui, label: &str, value: &mut String| {
-                            ui.label(RichText::new(label).color(TEXT_WEAK));
+                            ui.label(RichText::new(label).color(pal().text_muted));
                             let r = ui.add(egui::TextEdit::singleline(value).desired_width(w));
                             ui.end_row();
                             r.changed()
@@ -2132,18 +2142,18 @@ impl App {
             for (i, (done, title, detail, view)) in steps.into_iter().enumerate() {
                 ui.horizontal(|ui| {
                     if done {
-                        badge(ui, "✔", GREEN);
+                        badge(ui, "✔", pal().success);
                     } else {
-                        badge(ui, &(i + 1).to_string(), FOCUS);
+                        badge(ui, &(i + 1).to_string(), pal().accent);
                     }
                     ui.vertical(|ui| {
                         if ui
-                            .link(RichText::new(title).strong().color(Color32::WHITE))
+                            .link(RichText::new(title).strong().color(pal().text))
                             .clicked()
                         {
                             go = Some(view);
                         }
-                        ui.label(RichText::new(detail).size(12.0).color(TEXT_WEAK));
+                        ui.label(RichText::new(detail).size(12.0).color(pal().text_muted));
                     });
                 });
                 ui.add_space(4.0);
@@ -2158,11 +2168,11 @@ impl App {
                     ui,
                     &issues.len().to_string(),
                     if errors > 0 {
-                        ERROR
+                        pal().danger
                     } else if issues.is_empty() {
-                        GREEN
+                        pal().success
                     } else {
-                        WARN
+                        pal().warning
                     },
                 );
             });
@@ -2172,8 +2182,8 @@ impl App {
             for i in issues {
                 ui.horizontal_wrapped(|ui| {
                     let (icon, color) = match i.level {
-                        Level::Error => ("✖", ERROR),
-                        Level::Warning => ("▲", WARN),
+                        Level::Error => ("✖", pal().danger),
+                        Level::Warning => ("▲", pal().warning),
                     };
                     ui.label(RichText::new(icon).color(color));
                     ui.label(&i.message);
@@ -2219,7 +2229,7 @@ impl App {
             "Detects the engine from file names and executable headers only. Game archives are never opened.",
         );
         card(ui, |ui| {
-            ui.label(RichText::new("Game folder").color(TEXT_WEAK));
+            ui.label(RichText::new("Game folder").color(pal().text_muted));
             widgets::path_field(
                 ui,
                 &mut self.game_input,
@@ -2234,7 +2244,7 @@ impl App {
                 }
                 let recent = self.state.recent_games.clone();
                 if !recent.is_empty() {
-                    ui.label(RichText::new("Recent:").color(TEXT_FAINT));
+                    ui.label(RichText::new("Recent:").color(pal().text_faint));
                     for g in recent.iter().take(4) {
                         let name = g
                             .file_name()
@@ -2277,14 +2287,14 @@ impl App {
             match &scan.primary {
                 Some(p) => {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(&p.name).size(26.0).strong().color(TEAL));
+                        ui.label(RichText::new(&p.name).size(26.0).strong().color(pal().teal));
                         if let Some(v) = &p.variant {
-                            ui.label(RichText::new(v).size(17.0).color(LIGHT_BLUE));
+                            ui.label(RichText::new(v).size(17.0).color(pal().accent));
                         }
                         let c = match p.label.as_str() {
-                            "high" => GREEN,
-                            "medium" => WARN,
-                            _ => TEXT_WEAK,
+                            "high" => pal().success,
+                            "medium" => pal().warning,
+                            _ => pal().text_muted,
                         };
                         badge(
                             ui,
@@ -2292,7 +2302,7 @@ impl App {
                             c,
                         );
                         if p.kind != "engine" {
-                            badge(ui, "format", PURPLE);
+                            badge(ui, "format", pal().purple);
                         }
                     });
                     ui.add_space(6.0);
@@ -2307,7 +2317,7 @@ impl App {
                             kv(
                                 ui,
                                 "Evidence",
-                                RichText::new(e).monospace().size(12.0).color(ORANGE),
+                                RichText::new(e).monospace().size(12.0).color(pal().orange),
                             );
                             let also: Vec<_> = scan
                                 .engines
@@ -2343,7 +2353,7 @@ impl App {
                     ui.label(
                         RichText::new("Engine not recognised")
                             .size(22.0)
-                            .color(WARN),
+                            .color(pal().warning),
                     );
                     hint(
                         ui,
@@ -2403,12 +2413,13 @@ impl App {
                                     ui.label(&c.id);
                                 });
                                 ui.label(
-                                    RichText::new(format!("{} files", c.files)).color(TEXT_WEAK),
+                                    RichText::new(format!("{} files", c.files))
+                                        .color(pal().text_muted),
                                 );
                                 ui.label(human_size(c.size));
                                 ui.label(
                                     RichText::new(format!("{:.0}%", scan.share(c) * 100.0))
-                                        .color(TEXT_WEAK),
+                                        .color(pal().text_muted),
                                 );
                                 ui.end_row();
                             }
@@ -2426,7 +2437,7 @@ impl App {
                             RichText::new(&f.path)
                                 .monospace()
                                 .size(11.5)
-                                .color(TEXT_WEAK),
+                                .color(pal().text_muted),
                         );
                         ui.add_space(4.0);
                     }
@@ -2477,7 +2488,7 @@ impl App {
                 p.manifest.game.engine.as_deref().unwrap_or(""),
             );
             if let Some(why) = ignored {
-                ui.label(RichText::new(format!("⚠ {why}")).color(WARN));
+                ui.label(RichText::new(format!("⚠ {why}")).color(pal().warning));
                 let set = p
                     .manifest
                     .options
@@ -2536,7 +2547,7 @@ impl App {
                 Some(Ok(s)) => {
                     widgets::message(
                         ui,
-                        GREEN,
+                        pal().success,
                         &format!(
                             "✔ {} files, {}. No game files inside.",
                             s.files.len(),
@@ -2546,16 +2557,16 @@ impl App {
                     ui.label(
                         RichText::new(s.output.display().to_string())
                             .size(11.5)
-                            .color(TEXT_WEAK),
+                            .color(pal().text_muted),
                     );
                     for f in &s.licensed_third_party {
                         ui.label(
                             RichText::new(format!("▲ included under the game's license: {f}"))
-                                .color(WARN),
+                                .color(pal().warning),
                         );
                     }
                 }
-                Some(Err(e)) => widgets::message(ui, ERROR, e),
+                Some(Err(e)) => widgets::message(ui, pal().danger, e),
                 None => {}
             }
         });
@@ -2586,7 +2597,7 @@ impl App {
                 Some(Ok(r)) => {
                     widgets::message(
                         ui,
-                        GREEN,
+                        pal().success,
                         &format!(
                             "✔ {} {}: {} files, all checksums match",
                             r.manifest.name,
@@ -2598,7 +2609,7 @@ impl App {
                         open = Some(r.dest.clone());
                     }
                 }
-                Some(Err(e)) => widgets::message(ui, ERROR, e),
+                Some(Err(e)) => widgets::message(ui, pal().danger, e),
                 None => {}
             }
         });
@@ -2637,7 +2648,7 @@ impl App {
             match &self.verify_result {
                 Some(Ok(r)) if r.is_ok() => widgets::message(
                     ui,
-                    GREEN,
+                    pal().success,
                     &format!(
                         "✔ All {} files match the version this project was made for.",
                         r.ok
@@ -2646,7 +2657,7 @@ impl App {
                 Some(Ok(r)) => {
                     widgets::message(
                         ui,
-                        ERROR,
+                        pal().danger,
                         &format!(
                             "✖ {} of {} match · {} different · {} missing",
                             r.ok,
@@ -2660,7 +2671,7 @@ impl App {
                             RichText::new(format!("missing    {f}"))
                                 .monospace()
                                 .size(11.5)
-                                .color(ERROR),
+                                .color(pal().danger),
                         );
                     }
                     for f in r.mismatched.iter().take(12) {
@@ -2668,11 +2679,11 @@ impl App {
                             RichText::new(format!("different  {}", f.path))
                                 .monospace()
                                 .size(11.5)
-                                .color(WARN),
+                                .color(pal().warning),
                         );
                     }
                 }
-                Some(Err(e)) => widgets::message(ui, ERROR, e),
+                Some(Err(e)) => widgets::message(ui, pal().danger, e),
                 None => {}
             }
         });
@@ -2701,7 +2712,7 @@ impl App {
             });
             match &self.plugins {
                 None => hint(ui, "Loading…"),
-                Some(Err(e)) => widgets::message(ui, ERROR, e),
+                Some(Err(e)) => widgets::message(ui, pal().danger, e),
                 Some(Ok(list)) if list.is_empty() => hint(ui, "No plugins installed yet."),
                 Some(Ok(list)) => {
                     // One row per plugin: the copy that runs, with its other
@@ -2711,10 +2722,10 @@ impl App {
                             list.iter().filter(|q| q.id == p.id).collect();
                         let is_pinned = pins.contains_key(&p.id);
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new("🔌").size(18.0).color(TEAL));
+                            ui.label(RichText::new("🔌").size(18.0).color(pal().teal));
                             ui.vertical(|ui| {
                                 if ui
-                                    .link(RichText::new(&p.id).strong().color(Color32::WHITE))
+                                    .link(RichText::new(&p.id).strong().color(pal().text))
                                     .clicked()
                                 {
                                     pick = Some(p.path.clone());
@@ -2723,16 +2734,16 @@ impl App {
                                     ui.label(
                                         RichText::new(format!("{} · {}", p.version, p.kind))
                                             .size(11.5)
-                                            .color(TEXT_WEAK),
+                                            .color(pal().text_muted),
                                     );
                                     badge(ui, &format!("{} risk", p.risk), risk_color(&p.risk));
                                     if p.builtin {
-                                        badge(ui, "built-in", TEAL);
+                                        badge(ui, "built-in", pal().teal);
                                     } else if !p.reviewed {
-                                        badge(ui, "not reviewed", TEXT_FAINT);
+                                        badge(ui, "not reviewed", pal().text_faint);
                                     }
                                     if is_pinned {
-                                        badge(ui, "chosen version", LIGHT_BLUE).on_hover_text(
+                                        badge(ui, "chosen version", pal().accent).on_hover_text(
                                             "You chose this version; newer ones are not used",
                                         );
                                     }
@@ -2765,13 +2776,13 @@ impl App {
                                             if ui
                                                 .add_enabled(
                                                     idle,
-                                                    egui::Button::new(
-                                                        RichText::new(label).color(if armed {
-                                                            ERROR
+                                                    egui::Button::new(RichText::new(label).color(
+                                                        if armed {
+                                                            pal().danger
                                                         } else {
-                                                            TEXT
-                                                        }),
-                                                    ),
+                                                            pal().text
+                                                        },
+                                                    )),
                                                 )
                                                 .on_hover_text("Moves this plugin to the Trash")
                                                 .clicked()
@@ -2789,7 +2800,7 @@ impl App {
                                     egui::CollapsingHeader::new(
                                         RichText::new(format!("{} versions", copies.len()))
                                             .size(12.0)
-                                            .color(TEXT_WEAK),
+                                            .color(pal().text_muted),
                                     )
                                     .id_salt(("versions", &p.id))
                                     .show(ui, |ui| {
@@ -2808,7 +2819,7 @@ impl App {
                                         for c in sorted {
                                             ui.horizontal(|ui| {
                                                 ui.label(
-                                                    RichText::new(&c.version).color(Color32::WHITE),
+                                                    RichText::new(&c.version).color(pal().text),
                                                 )
                                                 .on_hover_text(&c.path);
                                                 ui.label(
@@ -2818,10 +2829,10 @@ impl App {
                                                         "installed"
                                                     })
                                                     .size(11.5)
-                                                    .color(TEXT_WEAK),
+                                                    .color(pal().text_muted),
                                                 );
                                                 if c.path == p.path {
-                                                    badge(ui, "in use", GREEN);
+                                                    badge(ui, "in use", pal().success);
                                                 } else if ui
                                                     .small_button("Use this version")
                                                     .clicked()
@@ -2934,7 +2945,7 @@ impl App {
         ui.add_space(14.0);
         if let Some(result) = self.plugin_validation.clone() {
             match result {
-                Err(e) => widgets::message(ui, ERROR, &e),
+                Err(e) => widgets::message(ui, pal().danger, &e),
                 Ok(v) => {
                     let mut action: Option<CheckAction> = None;
                     let version = v
@@ -2971,7 +2982,7 @@ impl App {
                             RichText::new(format!("🔌  {id}"))
                                 .size(18.0)
                                 .strong()
-                                .color(Color32::WHITE),
+                                .color(pal().text),
                         );
                         if let Some(p) = &info {
                             ui.label(
@@ -2981,7 +2992,7 @@ impl App {
                                     p.kind.clone().unwrap_or_default(),
                                     p.license.clone().unwrap_or_default()
                                 ))
-                                .color(TEXT_WEAK),
+                                .color(pal().text_muted),
                             );
                             if let Some(d) = p.description.clone().filter(|d| !d.is_empty()) {
                                 ui.label(d);
@@ -2991,29 +3002,31 @@ impl App {
                             badge(
                                 ui,
                                 if v.valid { "valid" } else { "invalid" },
-                                if v.valid { GREEN } else { ERROR },
+                                if v.valid { pal().success } else { pal().danger },
                             );
                             badge(ui, &format!("{} risk", v.risk), risk_color(&v.risk));
                             match &state {
-                                PluginState::BuiltIn => badge(ui, "built-in · reviewed", TEAL),
-                                PluginState::Installed => {
-                                    badge(ui, "installed · not reviewed", TEXT_FAINT)
+                                PluginState::BuiltIn => {
+                                    badge(ui, "built-in · reviewed", pal().teal)
                                 }
-                                _ => badge(ui, "not reviewed", TEXT_FAINT),
+                                PluginState::Installed => {
+                                    badge(ui, "installed · not reviewed", pal().text_faint)
+                                }
+                                _ => badge(ui, "not reviewed", pal().text_faint),
                             };
                         });
                         if !v.permissions.is_empty() {
                             ui.add_space(6.0);
-                            ui.label(RichText::new("Declared permissions").color(TEXT_WEAK));
+                            ui.label(RichText::new("Declared permissions").color(pal().text_muted));
                             for p in &v.permissions {
                                 ui.label(format!("•  {p}"));
                             }
                         }
                         for e in &v.errors {
-                            ui.label(RichText::new(format!("✖ {e}")).color(ERROR));
+                            ui.label(RichText::new(format!("✖ {e}")).color(pal().danger));
                         }
                         for w in &v.warnings {
-                            ui.label(RichText::new(format!("▲ {w}")).color(WARN));
+                            ui.label(RichText::new(format!("▲ {w}")).color(pal().warning));
                         }
                         ui.add_space(6.0);
                         ui.horizontal_wrapped(|ui| {
@@ -3039,13 +3052,9 @@ impl App {
                                     if ui
                                         .add_enabled(
                                             !busy,
-                                            egui::Button::new(
-                                                RichText::new(label).color(if armed {
-                                                    ERROR
-                                                } else {
-                                                    TEXT
-                                                }),
-                                            ),
+                                            egui::Button::new(RichText::new(label).color(
+                                                if armed { pal().danger } else { pal().text },
+                                            )),
                                         )
                                         .on_hover_text("Moves this plugin to the Trash")
                                         .clicked()
@@ -3129,20 +3138,20 @@ impl App {
                         RichText::new(&t.id)
                             .monospace()
                             .size(15.0)
-                            .color(LIGHT_BLUE),
+                            .color(pal().accent),
                     );
                     let c = match t.status {
-                        TargetStatus::Active => GREEN,
-                        TargetStatus::Experimental => WARN,
-                        TargetStatus::Planned => TEXT_FAINT,
+                        TargetStatus::Active => pal().success,
+                        TargetStatus::Experimental => pal().warning,
+                        TargetStatus::Planned => pal().text_faint,
                     };
                     badge(ui, &t.status.to_string(), c);
                     if host.as_deref() == Some(t.id.as_str()) {
-                        badge(ui, "this Mac", FOCUS);
+                        badge(ui, "this Mac", pal().accent);
                     }
                 });
-                ui.label(RichText::new(&t.name).strong().color(Color32::WHITE));
-                ui.label(RichText::new(format!("{} / {}", t.os, t.arch)).color(TEXT_WEAK));
+                ui.label(RichText::new(&t.name).strong().color(pal().text));
+                ui.label(RichText::new(format!("{} / {}", t.os, t.arch)).color(pal().text_muted));
                 if !t.description.is_empty() {
                     hint(ui, &t.description);
                 }
@@ -3150,7 +3159,7 @@ impl App {
                     ui.label(
                         RichText::new(p.display().to_string())
                             .size(11.0)
-                            .color(TEXT_FAINT),
+                            .color(pal().text_faint),
                     );
                 }
             });
@@ -3193,9 +3202,9 @@ impl App {
         };
         let problems = checks.iter().filter(|c| c.status == Status::Fail).count();
         if problems == 0 {
-            widgets::message(ui, GREEN, "✔ ptk is ready");
+            widgets::message(ui, pal().success, "✔ ptk is ready");
         } else {
-            widgets::message(ui, ERROR, &format!("✖ {problems} problem(s) found"));
+            widgets::message(ui, pal().danger, &format!("✖ {problems} problem(s) found"));
         }
         ui.add_space(12.0);
         let idle = self.busy.is_none();
@@ -3207,13 +3216,15 @@ impl App {
                 .show(ui, |ui| {
                     for c in checks {
                         widgets::status_icon(ui, c.status);
-                        ui.label(RichText::new(&c.name).color(Color32::WHITE));
+                        ui.label(RichText::new(&c.name).color(pal().text));
                         ui.vertical(|ui| {
                             ui.add(egui::Label::new(&c.detail).wrap());
                             if let Some(h) = &c.hint {
                                 ui.horizontal_wrapped(|ui| {
                                     ui.label(
-                                        RichText::new(format!("→ {h}")).size(12.0).color(TEXT_WEAK),
+                                        RichText::new(format!("→ {h}"))
+                                            .size(12.0)
+                                            .color(pal().text_muted),
                                     );
                                     if let Some(id) = h.strip_prefix("ptk tools install ")
                                         && ui
@@ -3256,7 +3267,7 @@ impl App {
             if let Some(v) = &env {
                 widgets::message(
                     ui,
-                    WARN,
+                    pal().warning,
                     &format!("PTK_MARKETPLACE_URL is set, so only {v} is read."),
                 );
             }
@@ -3266,14 +3277,14 @@ impl App {
                     ui.label(
                         RichText::new(ptk_core::market::DEFAULT_INDEX_URL)
                             .monospace()
-                            .color(TEXT),
+                            .color(pal().text),
                     );
-                    badge(ui, "default", TEXT_FAINT);
+                    badge(ui, "default", pal().text_faint);
                 });
             }
             for (i, s) in sources.iter().enumerate() {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(s).monospace().color(TEXT));
+                    ui.label(RichText::new(s).monospace().color(pal().text));
                     if ui.small_button("Remove").clicked() {
                         remove = Some(i);
                     }
@@ -3324,8 +3335,7 @@ impl App {
 
     fn about_page(&mut self, ui: &mut Ui) {
         card(ui, |ui| {
-            let cell = ((ui.available_width() - 8.0) / 72.0).clamp(2.0, 5.0);
-            widgets::wordmark(ui, cell);
+            widgets::wordmark(ui, DISPLAY + 6.0);
             ui.add_space(10.0);
             egui::Grid::new("about")
                 .num_columns(2)
@@ -3366,7 +3376,7 @@ impl App {
                     badge(
                         ui,
                         &format!("Phase {n}"),
-                        if now { GREEN } else { TEXT_FAINT },
+                        if now { pal().success } else { pal().text_faint },
                     );
                     ui.label(text);
                 });
@@ -3375,7 +3385,7 @@ impl App {
         ui.add_space(14.0);
         widgets::message(
             ui,
-            FOCUS,
+            pal().accent,
             "A tool, not a distribution channel: you bring your own game. .ptk files hold recipes, settings, community patches and SHA-256 hashes, never original game files or decompiled code.",
         );
     }
@@ -3406,7 +3416,7 @@ fn port_card(
             Some(t) => widgets::image_in(ui, rect, t, 8),
             None => {
                 ui.painter()
-                    .rect_filled(rect, egui::CornerRadius::same(8), INPUT);
+                    .rect_filled(rect, egui::CornerRadius::same(8), pal().track);
                 let initial = e
                     .game
                     .as_deref()
@@ -3416,7 +3426,7 @@ fn port_card(
                     .unwrap_or('?')
                     .to_uppercase()
                     .to_string();
-                widgets::centered_text(ui, rect, &initial, 46.0, TEXT_FAINT);
+                widgets::centered_text(ui, rect, &initial, 46.0, pal().text_faint);
             }
         }
         ui.add_space(6.0);
@@ -3424,7 +3434,7 @@ fn port_card(
             RichText::new(e.game.as_deref().unwrap_or(&e.name))
                 .size(16.0)
                 .strong()
-                .color(Color32::WHITE),
+                .color(pal().text),
         );
         let by = if e.author.is_empty() {
             "community"
@@ -3434,34 +3444,38 @@ fn port_card(
         ui.label(
             RichText::new(format!("Port by {by} · v{}", e.version))
                 .size(11.5)
-                .color(TEXT_WEAK),
+                .color(pal().text_muted),
         );
         if !e.description.is_empty() {
             hint(ui, &e.description);
         }
         ui.horizontal_wrapped(|ui| {
             for en in &e.engines {
-                badge(ui, en, TEAL);
+                badge(ui, en, pal().teal);
             }
             if !e.targets.is_empty() {
-                ui.label(RichText::new("→").color(TEXT_FAINT));
+                ui.label(RichText::new("→").color(pal().text_faint));
             }
             for t in e.targets.iter().take(3) {
-                badge(ui, t, LIGHT_BLUE);
+                badge(ui, t, pal().accent);
             }
             if e.reviewed {
-                badge(ui, "✔ reviewed", GREEN);
+                badge(ui, "✔ reviewed", pal().success);
             }
             if let Some(u) = update {
-                badge(ui, &format!("⬆ v{} → v{}", u.installed, u.available), FOCUS);
+                badge(
+                    ui,
+                    &format!("⬆ v{} → v{}", u.installed, u.available),
+                    pal().accent,
+                );
             }
         });
         match check {
             Some(Ok(c)) => {
                 let color = match c.verdict {
-                    CopyVerdict::Matches => GREEN,
-                    CopyVerdict::OtherVersion | CopyVerdict::Unknown => WARN,
-                    _ => ERROR,
+                    CopyVerdict::Matches => pal().success,
+                    CopyVerdict::OtherVersion | CopyVerdict::Unknown => pal().warning,
+                    _ => pal().danger,
                 };
                 let detail = if c.total > 0 {
                     format!(" ({} of {} files identical)", c.matched, c.total)
@@ -3471,7 +3485,7 @@ fn port_card(
                 ui.label(RichText::new(format!("{}{detail}", c.verdict.label())).color(color));
             }
             Some(Err(err)) => {
-                ui.label(RichText::new(err).color(ERROR));
+                ui.label(RichText::new(err).color(pal().danger));
             }
             None => {}
         }
@@ -3507,7 +3521,7 @@ fn port_card(
         ui.label(
             RichText::new("Needs your own copy of the game.")
                 .size(11.5)
-                .color(TEXT_FAINT),
+                .color(pal().text_faint),
         );
     });
     action
@@ -3610,24 +3624,24 @@ pub fn assets_report(ui: &mut Ui, a: &ptk_core::convert::AssetReport, salt: &str
     let about = if a.estimated { "≈ " } else { "" };
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Assets").strong().color(Color32::WHITE));
+        ui.label(RichText::new("Assets").strong().color(pal().text));
         ui.label(
             RichText::new(format!(
                 "{} → {about}{}",
                 human_size(a.before),
                 human_size(a.after)
             ))
-            .color(TEAL),
+            .color(pal().teal),
         );
         if a.saved() > 0 {
             badge(
                 ui,
                 &format!("{about}{} saved", human_size(a.saved())),
-                GREEN,
+                pal().success,
             );
         }
         if a.estimated {
-            badge(ui, "estimate", LIGHT_BLUE);
+            badge(ui, "estimate", pal().accent);
         }
     });
     egui::Grid::new(("assets", salt))
@@ -3637,10 +3651,10 @@ pub fn assets_report(ui: &mut Ui, a: &ptk_core::convert::AssetReport, salt: &str
             for (cat, c) in &a.categories {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("■").color(category_color(cat)));
-                    ui.label(RichText::new(cat).color(TEXT_WEAK));
+                    ui.label(RichText::new(cat).color(pal().text_muted));
                 });
                 let files = if c.files == 1 { "file" } else { "files" };
-                ui.label(RichText::new(format!("{} {files}", c.files)).color(TEXT_FAINT));
+                ui.label(RichText::new(format!("{} {files}", c.files)).color(pal().text_faint));
                 ui.label(format!(
                     "{} → {about}{}",
                     human_size(c.before),
@@ -3652,7 +3666,7 @@ pub fn assets_report(ui: &mut Ui, a: &ptk_core::convert::AssetReport, salt: &str
                 if c.failed > 0 {
                     text.push_str(&format!("  ·  {} kept after a failed check", c.failed));
                 }
-                ui.label(RichText::new(text).size(12.0).color(TEXT_FAINT));
+                ui.label(RichText::new(text).size(12.0).color(pal().text_faint));
                 ui.end_row();
             }
         });
@@ -3661,7 +3675,7 @@ pub fn assets_report(ui: &mut Ui, a: &ptk_core::convert::AssetReport, salt: &str
             ui.label(
                 RichText::new(format!("{cat}: {n}"))
                     .size(12.0)
-                    .color(TEXT_WEAK),
+                    .color(pal().text_muted),
             );
         }
     }
@@ -3676,7 +3690,7 @@ pub fn options_editor(
     auto: &AutoInfo,
 ) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Presets").color(TEXT_WEAK));
+        ui.label(RichText::new("Presets").color(pal().text_muted));
         for (name, f) in PRESETS {
             if ui.button(name).clicked() {
                 for c in CATEGORIES {
@@ -3697,7 +3711,7 @@ pub fn options_editor(
                     |ui| {
                         ui.set_min_width(130.0);
                         ui.label(RichText::new("■").color(category_color(c.id)));
-                        ui.label(RichText::new(c.name).color(Color32::WHITE))
+                        ui.label(RichText::new(c.name).color(pal().text))
                             .on_hover_text(c.description);
                     },
                 );
@@ -3705,9 +3719,9 @@ pub fn options_editor(
                     ui,
                     &mut o.action,
                     &[
-                        (AssetAction::Keep, "Keep", GREEN),
-                        (AssetAction::Drop, "Drop", ERROR),
-                        (AssetAction::Recompress, "Recompress", YELLOW),
+                        (AssetAction::Keep, "Keep", pal().success),
+                        (AssetAction::Drop, "Drop", pal().danger),
+                        (AssetAction::Recompress, "Recompress", pal().yellow),
                     ],
                 );
                 ui.horizontal_wrapped(|ui| {
@@ -3790,9 +3804,13 @@ pub fn options_editor(
         .collect();
     if !auto_lines.is_empty() {
         ui.add_space(6.0);
-        ui.label(RichText::new("Automatic").size(12.0).color(TEXT_WEAK));
+        ui.label(
+            RichText::new("Automatic")
+                .size(12.0)
+                .color(pal().text_muted),
+        );
         for l in auto_lines {
-            ui.label(RichText::new(l).size(12.0).color(TEXT_FAINT));
+            ui.label(RichText::new(l).size(12.0).color(pal().text_faint));
         }
     }
 }
@@ -3801,11 +3819,11 @@ pub fn options_editor(
 fn route_color(r: &ptk_core::routes::Route) -> Color32 {
     use ptk_core::routes::RouteKind;
     match r.kind {
-        RouteKind::Retarget | RouteKind::Native => GREEN,
-        RouteKind::Runtime if r.plugin.is_some() => TEAL,
-        RouteKind::Partial | RouteKind::Runtime => WARN,
-        RouteKind::NeedsSource => ERROR,
-        RouteKind::NotApplicable | RouteKind::Unresolved => TEXT_WEAK,
+        RouteKind::Retarget | RouteKind::Native => pal().success,
+        RouteKind::Runtime if r.plugin.is_some() => pal().teal,
+        RouteKind::Partial | RouteKind::Runtime => pal().warning,
+        RouteKind::NeedsSource => pal().danger,
+        RouteKind::NotApplicable | RouteKind::Unresolved => pal().text_muted,
     }
 }
 

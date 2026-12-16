@@ -27,7 +27,7 @@ A community tool to manage, convert, export and import game projects between pla
 ## Commands
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"          # cargo is not on the default PATH on the owner's Mac
-cargo test --workspace                        # 92 Rust tests, starts the real Python engine
+cargo test --workspace                        # 93 Rust tests, starts the real Python engine
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 (cd engine && uv run pytest)                  # 537 Python tests (+1 skipped; compiles the Swift wrapper on macOS; builds a real APK when the Android SDK is installed)
@@ -51,7 +51,7 @@ cargo run -p ptk-gui -- --view scan --project P --game G --run --screenshot out.
 - `ptk doctor` was run for real on the owner's Mac; it created the managed env with uv.
 
 ## Done (phase 2, 2026-11-09)
-- Owner feedback round 1: "VS Code colors, dark blue". Round 2 (same day): **only the colors**, not VS Code's layout, and **a native macOS menu bar**. Current design: header (logo, project switcher, navigation pills, Targets/Doctor), centred responsive pages of cards, same dark navy + editor accent palette. No activity bar, side bar or status bar; do not bring them back.
+- Owner feedback round 1: "VS Code colors, dark blue". Round 2 (same day): **only the colors**, not VS Code's layout, and **a native macOS menu bar**. Current design: header (logo, project switcher, navigation pills, Targets/Doctor), centred responsive pages of cards, same dark navy + editor accent palette. **Superseded on 2026-12-16** by the owner's Design System (dark theme only), see below. No activity bar, side bar or status bar; do not bring them back.
 - Native menu bar (`menu.rs`, `muda` 0.21, macOS only): Porting Toolkit (native About panel, Hide, Quit), File (New/Open/Open Recent/Save/Revert/Pack/Unpack/Close), Edit, View (⌘1–⌘7, full screen), Tools (scan, verify, doctor, engine setup, show folders), Window, Help (links to the docs). **Not verified visually by Claude**: macOS denied accessibility and screen capture to the session, so the owner must check the bar.
 - Pages: Home, Project (details, game, targets, workflow stepper, problems, folder), Scan (stacked category bar), Options (segmented Keep/Drop/Recompress per category, presets), Share (pack/unpack/verify), Plugins, Targets, Doctor, About. Drag-and-drop of project folders, `.ptk` files and game folders.
 - Shared logic lives in `ptk-core` (`scan`, `project`, `doctor`, `plugins`, `banner`, `error`); the CLI output is unchanged.
@@ -214,3 +214,10 @@ The owner pasted a v1.0 prompt (v2 pipeline detect/stage/convert/package, APFS c
 ## Done (2026-11-26, Godot 4.7 pck format 4, issue #1)
 - Godot 4.7+ writes pck format 4 (`PACK_FORMAT_VERSION_V4`; 4.4-4.6 write 3). `formats/godot.py` reads it (same layout as 3), skips `PACK_FILE_REMOVAL` entries and exposes `Pck.sparse` / `Pck.patch`. godot-import warns about both; godot-export refuses both (it needs every file inside the pck). A newer unknown format now says "update Porting Toolkit".
 - The test fixture now writes format 4 for 4.7.2. Not verified with a real Godot 4.7 game yet: the owner hit it with escapetheblack.
+
+## Done (2026-12-16, the owner's Design System, dark only)
+- The owner supplied `~/Design System.zip` (tokens.json/tokens.css, React components; not in git) and chose to apply it to the GUI, **dark theme only** (a light theme was built, shown, and removed at the owner's request).
+- `crates/ptk-gui/src/theme.rs`: `Palette` + `DARK` from the tokens (bg #0f0f10, surface #181819, surface-muted, border/border-strong, text #f4f4f5, text-muted, primary #f4f4f5 with on-primary #181819, accent #8db6ff, success/warning/danger), plus chart hues (teal/yellow/orange/purple). Views use `pal().<token>` instead of the old navy constants. Radii 13 (buttons), 8 (inputs, small), 18 (cards/dialogs); card padding 24; 12px between buttons; shadows on windows/menus only. A test checks WCAG contrast.
+- Deliberately denser than the system (which targets phones): controls 34px instead of 44, body 14 instead of 16. Text fields share the 13px button radius (egui has no separate input radius).
+- No logo and no gradients (the system says so): the header shows "Porting Toolkit" in type; `widgets::wordmark` is now text. `widgets::primary` is the one primary button (primary/hover/pressed/disabled fills, focus ring); `widgets::segmented` shows the current item with the primary fill.
+- Not changed: emoji icons and Title Case labels (the system asks for sentence case and no emoji). Screenshots were only sent to the owner, not committed (they show local paths).

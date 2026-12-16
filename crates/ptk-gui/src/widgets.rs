@@ -4,73 +4,18 @@ use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Frame, Margin, Rect, RichText, Sense, Stroke,
     StrokeKind, Ui, vec2,
 };
-use ptk_core::banner::ART;
 
 use crate::theme::*;
 
-/// Paints the PORTING TOOLKIT wordmark from the shared banner art, one
-/// rectangle per cell, in editor blues (PORTING) and teals (TOOLKIT).
-pub fn wordmark(ui: &mut Ui, cell: f32) -> egui::Response {
-    let lines: Vec<Vec<char>> = ART.lines().map(|l| l.chars().collect()).collect();
-    let cols = lines.iter().map(Vec::len).max().unwrap_or(0);
-    let size = vec2(cols as f32 * cell, lines.len() as f32 * cell * 2.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
-    let painter = ui.painter_at(rect);
-    let warm = [
-        rgb(55, 148, 255),
-        rgb(79, 162, 255),
-        rgb(104, 177, 255),
-        rgb(129, 192, 255),
-        rgb(156, 208, 255),
-    ];
-    let cool = [
-        rgb(78, 201, 176),
-        rgb(70, 190, 190),
-        rgb(62, 178, 204),
-        rgb(55, 165, 218),
-        rgb(48, 152, 230),
-    ];
-    let shadow = rgb(30, 52, 86);
-    for (row, line) in lines.iter().enumerate() {
-        let color = match row {
-            0..=4 => warm[row],
-            6..=10 => cool[row - 6],
-            _ => shadow,
-        };
-        for (col, ch) in line.iter().enumerate() {
-            let fill = match ch {
-                '█' => color,
-                '░' => shadow,
-                _ => continue,
-            };
-            let min = rect.min + vec2(col as f32 * cell, row as f32 * cell * 2.0);
-            painter.rect_filled(
-                Rect::from_min_size(min, vec2(cell + 0.3, cell * 2.0 + 0.3)),
-                0.0,
-                fill,
-            );
-        }
-    }
-    response
-}
-
-/// The app mark: a rounded blue square with "PT".
-pub fn logo(ui: &mut Ui, size: f32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
-    let p = ui.painter();
-    p.rect_filled(rect, CornerRadius::same((size * 0.28) as u8), ACCENT);
-    let bar = Rect::from_min_max(
-        egui::pos2(rect.min.x + size * 0.24, rect.max.y - size * 0.2),
-        egui::pos2(rect.max.x - size * 0.24, rect.max.y - size * 0.13),
-    );
-    p.rect_filled(bar, CornerRadius::same(2), TEAL);
-    p.text(
-        rect.center() - vec2(0.0, size * 0.06),
-        Align2::CENTER_CENTER,
-        "PT",
-        FontId::proportional(size * 0.44),
-        Color32::WHITE,
-    );
+/// The product name, set in type (the design system has no logo and no
+/// gradients). `size` is the font size.
+pub fn wordmark(ui: &mut Ui, size: f32) -> egui::Response {
+    ui.label(
+        RichText::new("Porting Toolkit")
+            .size(size)
+            .strong()
+            .color(pal().text),
+    )
 }
 
 /// A segmented control; returns true when the value changed.
@@ -80,13 +25,14 @@ pub fn segmented<T: PartialEq + Copy>(
     options: &[(T, &str, Color32)],
 ) -> bool {
     let mut changed = false;
-    let seg_w = 96.0;
-    let (rect, _) =
-        ui.allocate_exact_size(vec2(seg_w * options.len() as f32, 28.0), Sense::hover());
-    ui.painter().rect_filled(rect, CornerRadius::same(8), INPUT);
-    for (i, (v, label, color)) in options.iter().enumerate() {
-        let r = Rect::from_min_size(rect.min + vec2(seg_w * i as f32, 0.0), vec2(seg_w, 28.0))
-            .shrink(2.0);
+    let seg_w = 104.0;
+    let h = CONTROL_HEIGHT;
+    let (rect, _) = ui.allocate_exact_size(vec2(seg_w * options.len() as f32, h), Sense::hover());
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(BUTTON_RADIUS), pal().track);
+    for (i, (v, label, _color)) in options.iter().enumerate() {
+        let r =
+            Rect::from_min_size(rect.min + vec2(seg_w * i as f32, 0.0), vec2(seg_w, h)).shrink(3.0);
         let response = ui.interact(
             r,
             ui.id()
@@ -94,24 +40,26 @@ pub fn segmented<T: PartialEq + Copy>(
             Sense::click(),
         );
         let selected = *value == *v;
+        // The current item: primary fill (design system "current nav item").
+        let radius = CornerRadius::same(BUTTON_RADIUS - 3);
         if selected {
-            ui.painter()
-                .rect_filled(r, CornerRadius::same(6), color.gamma_multiply(0.22));
-            ui.painter().rect_stroke(
-                r,
-                CornerRadius::same(6),
-                Stroke::new(1.0_f32, color.gamma_multiply(0.7)),
-                StrokeKind::Inside,
-            );
+            ui.painter().rect_filled(r, radius, pal().primary);
         } else if response.hovered() {
-            ui.painter().rect_filled(r, CornerRadius::same(6), HOVER);
+            ui.painter().rect_filled(r, radius, pal().pressed);
+        }
+        if response.has_focus() {
+            focus_ring(ui, r, radius);
         }
         centered_text(
             ui,
             r,
             label,
-            13.0,
-            if selected { *color } else { TEXT_WEAK },
+            BODY_SM + 0.5,
+            if selected {
+                pal().on_primary
+            } else {
+                pal().text
+            },
         );
         if response.clicked() && !selected {
             *value = *v;
@@ -124,18 +72,18 @@ pub fn segmented<T: PartialEq + Copy>(
 /// Color of an asset category in charts.
 pub fn category_color(id: &str) -> Color32 {
     match id {
-        "textures" => FOCUS,
-        "models" => PURPLE,
-        "audio" => TEAL,
-        "video" => ORANGE,
-        "shaders" => YELLOW,
-        "scripts" => GREEN,
-        "data" => LIGHT_BLUE,
-        "fonts" => rgb(214, 157, 133),
-        "localization" => rgb(184, 215, 163),
-        "archives" => BLUE,
-        "executables" => ERROR,
-        _ => TEXT_FAINT,
+        "textures" => pal().accent,
+        "models" => pal().purple,
+        "audio" => pal().teal,
+        "video" => pal().orange,
+        "shaders" => pal().yellow,
+        "scripts" => pal().success,
+        "data" => pal().accent,
+        "fonts" => pal().orange,
+        "localization" => pal().teal,
+        "archives" => pal().accent,
+        "executables" => pal().danger,
+        _ => pal().text_faint,
     }
 }
 
@@ -143,7 +91,8 @@ pub fn category_color(id: &str) -> Color32 {
 pub fn stacked_bar(ui: &mut Ui, parts: &[(f64, Color32)]) {
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(vec2(width, 16.0), Sense::hover());
-    ui.painter().rect_filled(rect, CornerRadius::same(8), INPUT);
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(RADIUS_SM), pal().track);
     let mut x = rect.min.x;
     for (share, color) in parts {
         let w =
@@ -157,8 +106,8 @@ pub fn stacked_bar(ui: &mut Ui, parts: &[(f64, Color32)]) {
     }
     ui.painter().rect_stroke(
         rect,
-        CornerRadius::same(8),
-        Stroke::new(2.0_f32, CARD),
+        CornerRadius::same(RADIUS_SM),
+        Stroke::new(2.0_f32, pal().card),
         StrokeKind::Outside,
     );
 }
@@ -167,14 +116,14 @@ pub fn stacked_bar(ui: &mut Ui, parts: &[(f64, Color32)]) {
 pub fn page_header(ui: &mut Ui, title: &str, subtitle: &str) {
     ui.label(
         RichText::new(title)
-            .size(26.0)
+            .size(DISPLAY)
             .strong()
-            .color(Color32::WHITE),
+            .color(pal().text),
     );
     if !subtitle.is_empty() {
-        ui.label(RichText::new(subtitle).size(14.0).color(TEXT_WEAK));
+        ui.label(RichText::new(subtitle).size(BODY).color(pal().text_muted));
     }
-    ui.add_space(14.0);
+    ui.add_space(16.0);
 }
 
 /// Number of columns that fit, each at least `min` wide.
@@ -185,10 +134,10 @@ pub fn columns_for(ui: &Ui, min: f32, max: usize) -> usize {
 /// A panel with a border, for grouping content in the editor area.
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     Frame::new()
-        .fill(CARD)
-        .stroke(Stroke::new(1.0_f32, BORDER))
-        .corner_radius(CornerRadius::same(12))
-        .inner_margin(Margin::same(18))
+        .fill(pal().card)
+        .stroke(Stroke::new(1.0_f32, pal().border))
+        .corner_radius(CornerRadius::same(RADIUS_LG))
+        .inner_margin(Margin::same(CARD_PADDING))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             // Plain top-down layout: columns are justified, cards are not.
@@ -202,16 +151,16 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 pub fn card_title(ui: &mut Ui, title: &str) {
     ui.label(
         RichText::new(title)
-            .size(15.0)
+            .size(HEADING)
             .strong()
-            .color(Color32::WHITE),
+            .color(pal().text),
     );
-    ui.add_space(4.0);
+    ui.add_space(6.0);
 }
 
 /// Weak explanatory text.
 pub fn hint(ui: &mut Ui, text: &str) {
-    ui.label(RichText::new(text).color(TEXT_WEAK).size(12.5));
+    ui.label(RichText::new(text).color(pal().text_muted).size(BODY_SM));
 }
 
 /// A rounded badge such as `active` or `high`.
@@ -219,13 +168,15 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32) -> egui::Response {
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), FontId::proportional(11.0), color);
-    let size = galley.size() + vec2(12.0, 4.0);
+    let size = galley.size() + vec2(14.0, 6.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    // radius-full; a soft tint of the status color, always with a word.
+    let full = CornerRadius::same((size.y / 2.0) as u8);
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(8), color.gamma_multiply(0.18));
+        .rect_filled(rect, full, color.gamma_multiply(0.14));
     ui.painter().rect_stroke(
         rect,
-        CornerRadius::same(8),
+        full,
         Stroke::new(1.0_f32, color.gamma_multiply(0.6)),
         StrokeKind::Inside,
     );
@@ -234,12 +185,50 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32) -> egui::Response {
     resp
 }
 
-/// A primary (filled blue) button.
+/// The one primary action of a view: `primary` fill, `on-primary` text,
+/// darker on hover, darkest when pressed; disabled uses the disabled fill.
 pub fn primary(ui: &mut Ui, enabled: bool, text: &str) -> egui::Response {
-    ui.add_enabled(
-        enabled,
-        egui::Button::new(RichText::new(text).color(Color32::WHITE)).fill(ACCENT),
-    )
+    ui.scope(|ui| {
+        let p = pal();
+        let w = &mut ui.visuals_mut().widgets;
+        for (state, fill) in [
+            (&mut w.inactive, p.primary),
+            (&mut w.hovered, p.primary_hover),
+            (&mut w.active, p.primary_active),
+        ] {
+            state.weak_bg_fill = fill;
+            state.bg_fill = fill;
+            state.bg_stroke = Stroke::new(1.0_f32, fill);
+            state.fg_stroke = Stroke::new(1.5_f32, p.on_primary);
+        }
+        w.noninteractive.weak_bg_fill = p.disabled_bg;
+        let fg = if enabled {
+            p.on_primary
+        } else {
+            p.disabled_text
+        };
+        let fill = if enabled { None } else { Some(p.disabled_bg) };
+        let mut button = egui::Button::new(RichText::new(text).color(fg));
+        if let Some(f) = fill {
+            button = button.fill(f).stroke(Stroke::NONE);
+        }
+        let r = ui.add_enabled(enabled, button);
+        if r.has_focus() {
+            focus_ring(ui, r.rect, CornerRadius::same(BUTTON_RADIUS));
+        }
+        r
+    })
+    .inner
+}
+
+/// The focus ring: 3px `accent`, 2px outside the control.
+pub fn focus_ring(ui: &Ui, rect: Rect, radius: CornerRadius) {
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        radius,
+        Stroke::new(3.0_f32, pal().accent),
+        StrokeKind::Outside,
+    );
 }
 
 /// A text field for a path with a Browse button that opens a native picker.
@@ -296,9 +285,9 @@ impl Pick {
 pub fn status_icon(ui: &mut Ui, status: ptk_core::doctor::Status) {
     use ptk_core::doctor::Status;
     let (text, color) = match status {
-        Status::Ok => ("✔", GREEN),
-        Status::Warn => ("▲", WARN),
-        Status::Fail => ("✖", ERROR),
+        Status::Ok => ("✔", pal().success),
+        Status::Warn => ("▲", pal().warning),
+        Status::Fail => ("✖", pal().danger),
     };
     ui.label(RichText::new(text).color(color).strong());
 }
@@ -312,13 +301,13 @@ pub fn message(ui: &mut Ui, color: Color32, text: &str) {
         .inner_margin(Margin::symmetric(12, 9))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(text).color(TEXT));
+            ui.label(RichText::new(text).color(pal().text));
         });
 }
 
 /// A key/value row in a two-column grid.
 pub fn kv(ui: &mut Ui, key: &str, value: impl Into<egui::WidgetText>) {
-    ui.label(RichText::new(key).color(TEXT_WEAK));
+    ui.label(RichText::new(key).color(pal().text_muted));
     ui.label(value);
     ui.end_row();
 }
@@ -359,20 +348,27 @@ pub fn tab(ui: &mut Ui, icon: &str, label: &str, selected: bool, labels: bool) -
     } else {
         icon.to_owned()
     };
-    let color = if selected { FOCUS } else { TEXT_WEAK };
+    let color = if selected {
+        pal().accent
+    } else {
+        pal().text_muted
+    };
     let galley = ui
         .painter()
         .layout_no_wrap(text, FontId::proportional(14.5), color);
     let size = vec2(galley.size().x + 22.0, 54.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let color = if response.hovered() && !selected {
-        TEXT
+        pal().text
     } else {
         color
     };
     if response.hovered() && !selected {
-        ui.painter()
-            .rect_filled(rect.shrink2(vec2(2.0, 11.0)), CornerRadius::same(6), HOVER);
+        ui.painter().rect_filled(
+            rect.shrink2(vec2(2.0, 11.0)),
+            CornerRadius::same(6),
+            pal().hover,
+        );
     }
     ui.painter().galley_with_override_text_color(
         rect.center() - galley.size() / 2.0,
@@ -384,7 +380,8 @@ pub fn tab(ui: &mut Ui, icon: &str, label: &str, selected: bool, labels: bool) -
             egui::pos2(rect.min.x + 8.0, rect.max.y - 3.0),
             egui::pos2(rect.max.x - 8.0, rect.max.y),
         );
-        ui.painter().rect_filled(bar, CornerRadius::same(2), FOCUS);
+        ui.painter()
+            .rect_filled(bar, CornerRadius::same(2), pal().accent);
     }
     response
 }
@@ -398,20 +395,28 @@ pub fn action_button(ui: &mut Ui, icon: &str, label: &str, enabled: bool) -> egu
         ui.interact(rect, response.id, Sense::hover())
     };
     let fill = if !enabled {
-        CARD.gamma_multiply(0.6)
+        pal().card.gamma_multiply(0.6)
     } else if response.hovered() {
-        HOVER
+        pal().hover
     } else {
-        SURFACE
+        pal().control
     };
     ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
-    let color = if enabled { TEXT } else { TEXT_FAINT };
+    let color = if enabled {
+        pal().text
+    } else {
+        pal().text_faint
+    };
     ui.painter().text(
         rect.left_center() + vec2(14.0, 0.0),
         Align2::LEFT_CENTER,
         icon,
         FontId::proportional(14.0),
-        if enabled { LIGHT_BLUE } else { TEXT_FAINT },
+        if enabled {
+            pal().accent
+        } else {
+            pal().text_faint
+        },
     );
     ui.painter().text(
         rect.left_center() + vec2(40.0, 0.0),
@@ -441,14 +446,14 @@ pub fn engine_badge(engine: Option<&str>) -> (Color32, &'static str) {
     match engine {
         Some("godot") => (rgb(71, 140, 191), "G"),
         Some("unity") => (rgb(110, 118, 135), "U"),
-        Some("unreal") => (PURPLE, "UE"),
-        Some("rage") => (ORANGE, "R"),
+        Some("unreal") => (pal().purple, "UE"),
+        Some("rage") => (pal().orange, "R"),
         Some("source") => (rgb(196, 154, 60), "S"),
-        Some("gamemaker") => (GREEN, "GM"),
+        Some("gamemaker") => (pal().success, "GM"),
         Some("renpy") => (rgb(230, 120, 120), "R'"),
-        Some("rpgmaker") => (TEAL, "RM"),
-        Some("macos") => (LIGHT_BLUE, ""),
-        _ => (SURFACE, "?"),
+        Some("rpgmaker") => (pal().teal, "RM"),
+        Some("macos") => (pal().accent, ""),
+        _ => (pal().control, "?"),
     }
 }
 
@@ -467,7 +472,7 @@ pub fn project_icon(ui: &Ui, rect: Rect, engine: Option<&str>, dim: bool) {
         Align2::CENTER_CENTER,
         letter,
         FontId::proportional(rect.height() * 0.42),
-        Color32::WHITE.gamma_multiply(if dim { 0.5 } else { 1.0 }),
+        pal().text.gamma_multiply(if dim { 0.5 } else { 1.0 }),
     );
 }
 

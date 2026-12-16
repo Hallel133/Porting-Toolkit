@@ -1973,22 +1973,22 @@ impl App {
             .exact_height(54.0)
             .frame(
                 Frame::new()
-                    .fill(HEADER)
+                    .fill(pal().header)
                     .inner_margin(Margin::symmetric(14, 0))
-                    .stroke(Stroke::new(1.0_f32, BORDER)),
+                    .stroke(Stroke::new(1.0_f32, pal().border)),
             )
             .show(ctx, |ui| self.tab_bar(ui));
         egui::TopBottomPanel::bottom("status")
             .exact_height(26.0)
             .frame(
                 Frame::new()
-                    .fill(HEADER)
+                    .fill(pal().header)
                     .inner_margin(Margin::symmetric(14, 0))
-                    .stroke(Stroke::new(1.0_f32, BORDER)),
+                    .stroke(Stroke::new(1.0_f32, pal().border)),
             )
             .show(ctx, |ui| self.status_bar(ui));
         egui::CentralPanel::default()
-            .frame(Frame::new().fill(PAGE))
+            .frame(Frame::new().fill(pal().page))
             .show(ctx, |ui| {
                 if self.view == View::Projects {
                     Frame::new()
@@ -2031,15 +2031,17 @@ impl App {
             #[cfg(not(target_os = "macos"))]
             self.fallback_menu(ui);
 
-            widgets::logo(ui, 28.0);
-            if width >= 760.0 {
-                ui.label(
-                    RichText::new("PORTING TOOLKIT")
-                        .size(14.0)
-                        .strong()
-                        .color(Color32::WHITE),
-                );
-            }
+            // No logo: the product name in type (design system).
+            ui.label(
+                RichText::new(if width >= 760.0 {
+                    "Porting Toolkit"
+                } else {
+                    "PTK"
+                })
+                .size(HEADING)
+                .strong()
+                .color(pal().text),
+            );
             ui.add_space(14.0);
             for view in [View::Projects, View::Marketplace] {
                 if widgets::tab(ui, view.icon(), view.title(), self.view == view, true)
@@ -2052,8 +2054,8 @@ impl App {
             if let Some(p) = &self.project {
                 let name = format!("{}{}", p.manifest.name, if p.dirty() { " ●" } else { "" });
                 ui.add_space(6.0);
-                ui.label(RichText::new("│").color(BORDER).size(20.0));
-                ui.label(RichText::new(name).strong().color(LIGHT_BLUE));
+                ui.label(RichText::new("│").color(pal().border).size(20.0));
+                ui.label(RichText::new(name).strong().color(pal().accent));
                 for view in View::WORKSPACE {
                     if widgets::tab(ui, view.icon(), view.title(), self.view == view, labels)
                         .on_hover_text(format!(
@@ -2084,22 +2086,22 @@ impl App {
             let small = |t: String, c: Color32| RichText::new(t).size(12.0).color(c);
             match &self.busy {
                 Some(label) => {
-                    ui.add(egui::Spinner::new().size(12.0).color(FOCUS));
+                    ui.add(egui::Spinner::new().size(12.0).color(pal().accent));
                     let extra = match self.scan_progress {
                         Some(n) if n > 0 => format!(" · {n} files"),
                         _ => String::new(),
                     };
-                    ui.label(small(format!("{label}…{extra}"), TEXT));
+                    ui.label(small(format!("{label}…{extra}"), pal().text));
                     if let Some((fraction, text)) = &self.plugin_progress {
                         if let Some(f) = fraction {
                             ui.add(
                                 egui::ProgressBar::new(*f as f32)
                                     .desired_width(140.0)
                                     .desired_height(8.0)
-                                    .fill(FOCUS),
+                                    .fill(pal().accent),
                             );
                         }
-                        ui.label(small(widgets::elide_middle(text, 70), TEXT_WEAK));
+                        ui.label(small(widgets::elide_middle(text, 70), pal().text_muted));
                     }
                 }
                 None => {
@@ -2107,7 +2109,7 @@ impl App {
                         Some(p) => widgets::display_path(&p.dir),
                         None => format!("{} projects", self.rows.len()),
                     };
-                    ui.label(small(text, TEXT_FAINT));
+                    ui.label(small(text, pal().text_faint));
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2118,7 +2120,7 @@ impl App {
                     .unwrap_or_default();
                 ui.label(small(
                     format!("v{}  ·  {host}", ptk_core::VERSION),
-                    TEXT_WEAK,
+                    pal().text_muted,
                 ));
             });
         });
@@ -2173,7 +2175,7 @@ impl App {
                 "Start a project from a build you own. No source code needed: Porting Toolkit reads file names and headers, records SHA-256 hashes, and never copies the game into the project.",
             );
             ui.add_space(8.0);
-            ui.label(RichText::new("Game build").color(TEXT_WEAK));
+            ui.label(RichText::new("Game build").color(pal().text_muted));
             ui.add(
                 egui::TextEdit::singleline(&mut self.import_build)
                     .hint_text("folder, .app, .exe, .zip, .deb or .dmg")
@@ -2192,7 +2194,7 @@ impl App {
                 }
             });
             ui.add_space(6.0);
-            ui.label(RichText::new("Project folder").color(TEXT_WEAK));
+            ui.label(RichText::new("Project folder").color(pal().text_muted));
             let default = if self.import_build.trim().is_empty() {
                 default_project_dir("my-game")
             } else {
@@ -2247,12 +2249,12 @@ impl App {
             ui.heading(title);
             ui.add_space(6.0);
             if let PendingInstall::Sdk(r) = &pending {
-                ui.label(RichText::new("Adds these platforms").color(TEXT_WEAK));
+                ui.label(RichText::new("Adds these platforms").color(pal().text_muted));
                 for t in &r.targets {
                     ui.label(format!("  •  {} ({} / {})", t.id, t.os, t.arch));
                 }
                 for e in &r.errors {
-                    ui.label(RichText::new(format!("✖ {e}")).color(ERROR));
+                    ui.label(RichText::new(format!("✖ {e}")).color(pal().danger));
                 }
             }
             for v in &plugins {
@@ -2261,9 +2263,9 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("🔌 {id}")).strong());
                     widgets::badge(ui, &format!("{} risk", v.risk), match v.risk.as_str() {
-                        "low" => GREEN,
-                        "medium" => WARN,
-                        _ => ERROR,
+                        "low" => pal().success,
+                        "medium" => pal().warning,
+                        _ => pal().danger,
                     });
                 });
                 for p in &v.permissions {
@@ -2273,7 +2275,7 @@ impl App {
             ui.add_space(6.0);
             widgets::message(
                 ui,
-                WARN,
+                pal().warning,
                 "Python plugins can do anything your user account can. The permissions above are what the author declares.",
             );
             ui.add_space(8.0);
@@ -2298,17 +2300,17 @@ impl App {
             return;
         }
         let (icon, color) = match kind {
-            ToastKind::Info => ("ℹ", FOCUS),
-            ToastKind::Ok => ("✔", GREEN),
-            ToastKind::Error => ("✖", ERROR),
+            ToastKind::Info => ("ℹ", pal().accent),
+            ToastKind::Ok => ("✔", pal().success),
+            ToastKind::Error => ("✖", pal().danger),
         };
         let text = text.clone();
         egui::Area::new(egui::Id::new("toast"))
             .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-14.0, -36.0))
             .show(ctx, |ui| {
                 Frame::new()
-                    .fill(CARD)
-                    .stroke(Stroke::new(1.0_f32, BORDER))
+                    .fill(pal().card)
+                    .stroke(Stroke::new(1.0_f32, pal().border))
                     .corner_radius(CornerRadius::same(4))
                     .inner_margin(Margin::symmetric(12, 10))
                     .shadow(ctx.style().visuals.popup_shadow)
