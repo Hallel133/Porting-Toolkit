@@ -68,6 +68,9 @@ pub fn run(style: &Style, args: Args) -> anyhow::Result<ExitCode> {
         content_license: manifest
             .as_ref()
             .and_then(|m| m.game.content_license.clone()),
+        porting_permission: manifest
+            .as_ref()
+            .and_then(|m| m.porting_permission().map(str::to_owned)),
         engine: manifest.as_ref().and_then(|m| m.game.engine.clone()),
     })?;
 

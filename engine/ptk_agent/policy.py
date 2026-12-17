@@ -10,7 +10,10 @@ game's protection (``docs/legal.md``):
 - Commands that reach the network or install software always need the
   owner's approval, in every mode.
 - Console packages and native-code engines are refused unless the project
-  declares that the game is the owner's own work or openly licensed.
+  declares that the game is the owner's own work or openly licensed, or
+  records the rights holder's permission to port it
+  (``game.porting_permission``). Permission to port is not permission to
+  redistribute: ``ptk pack`` still refuses the game's files.
 """
 
 from __future__ import annotations
@@ -78,6 +81,8 @@ class Preflight:
     reason: str = ""
     console: str | None = None
     engine: str | None = None
+    # Why native work is allowed: "license", "permission" or None.
+    basis: str | None = None
 
 
 def _matches(name: str, pattern: str) -> bool:
@@ -114,10 +119,14 @@ def catalog_status(engine: str | None) -> str | None:
     return None
 
 
-def preflight(game: Path, engine: str | None, content_license: str | None) -> Preflight:
+def preflight(game: Path, engine: str | None, content_license: str | None,
+              porting_permission: str | None = None) -> Preflight:
     """Decides whether the agent may start on this game."""
     if license_is_open(content_license):
-        return Preflight(ok=True, engine=engine)
+        return Preflight(ok=True, engine=engine, basis="license")
+    if porting_permission and porting_permission.strip():
+        return Preflight(ok=True, engine=engine, basis="permission",
+                         console=detect_console(game))
     console = detect_console(game)
     if console:
         return Preflight(
@@ -127,7 +136,9 @@ def preflight(game: Path, engine: str | None, content_license: str | None) -> Pr
             reason=(
                 f"This looks like a {console} package. The Advanced agent does not work on "
                 "console packages or dumps of commercial games. If this is your own game, set "
-                f"the project's content license to {OWN_WORK} (or its open license)."
+                f"the project's content license to {OWN_WORK} (or its open license); if the "
+                "rights holder allowed you to port it, record that as the project's porting "
+                "permission."
             ),
         )
     if catalog_status(engine) in NATIVE_STATUSES:
@@ -136,8 +147,10 @@ def preflight(game: Path, engine: str | None, content_license: str | None) -> Pr
             engine=engine,
             reason=(
                 f"{engine} games keep their logic in native code. The agent only analyses "
-                f"native code of your own or openly licensed games: set the project's content "
-                f"license to {OWN_WORK} or the game's open license."
+                f"native code of your own or openly licensed games, or of games whose rights "
+                f"holder allowed you to port them: set the project's content license to "
+                f"{OWN_WORK} or the game's open license, or record the porting permission "
+                "(Game page, or game.porting_permission in ptk.json)."
             ),
         )
     return Preflight(ok=True, engine=engine)

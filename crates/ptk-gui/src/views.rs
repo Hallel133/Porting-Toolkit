@@ -2007,6 +2007,20 @@ impl App {
                             }
                         });
                     ui.end_row();
+                    ui.label(RichText::new("Porting permission").color(pal().text_muted));
+                    let mut permission = m.game.porting_permission.clone().unwrap_or_default();
+                    if ui
+                        .add(
+                            egui::TextEdit::singleline(&mut permission)
+                                .hint_text("e.g. Written permission from Studio X, 2026-12-17")
+                                .desired_width(320.0),
+                        )
+                        .on_hover_text("Permission from the game's rights holder to port it. Advanced mode may then analyse the game's native code. It never allows packing game files.")
+                        .changed()
+                    {
+                        m.game.porting_permission = Some(permission).filter(|s| !s.trim().is_empty());
+                    }
+                    ui.end_row();
                 });
             ui.add_space(4.0);
             if m.allows_redistribution() {

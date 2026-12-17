@@ -68,10 +68,18 @@ without game-specific paths or content, into
 ## Limits
 
 The agent will not decrypt, crack or bypass DRM, encryption, signatures or
-license checks, and it does not work on console packages or dumps of
-commercial games. Analysing the native code of a game is only offered when
-the project declares the game is your own work (`LicenseRef-Own-Work`) or
-openly licensed. See [legal.md](legal.md).
+license checks; keys (such as a pak encryption key) come from the rights
+holder, never from the binary. Console packages and native-code engines
+(Unreal, RAGE, Source…) are only worked on when the project says one of:
+
+- the game is your own work (`game.content_license` = `LicenseRef-Own-Work`)
+  or openly licensed;
+- the rights holder gave you permission to port it: write who, when and
+  what in **Porting permission** on the Game page
+  (`game.porting_permission` in `ptk.json`).
+
+Permission to port is not permission to redistribute: `ptk pack` still
+refuses the game's files. See [legal.md](legal.md).
 
 ## Protocol
 

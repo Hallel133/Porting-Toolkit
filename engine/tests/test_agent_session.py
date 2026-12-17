@@ -249,3 +249,6 @@ def test_real_options_build(tmp_path, game):
     assert opts.cwd == str(s.ws.root)
     assert "ptk" in opts.mcp_servers
     assert opts.setting_sources == ["project"]
+    assert "No porting permission" in opts.system_prompt["append"]
+    s.porting_permission = "Written permission from Studio X"
+    assert "Studio X" in default_options(s).system_prompt["append"]

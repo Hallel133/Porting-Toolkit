@@ -65,3 +65,12 @@ def test_owner_approval_for_network_and_outside_paths(tmp_path):
     assert rules.needs_owner("WebFetch", {"url": "https://x"})
     assert rules.needs_owner("mcp__ptk__export", {"target": "macos"}) is None
     assert rules.needs_owner("mcp__other__x", {})
+
+
+def test_rights_holder_permission_opens_native_work(tmp_path):
+    (tmp_path / "Game.exe").write_bytes(b"MZ")
+    assert not preflight(tmp_path, "unreal", None).ok
+    r = preflight(tmp_path, "unreal", None, "Written permission from Studio X, 2026-12-17")
+    assert r.ok and r.basis == "permission"
+    assert not preflight(tmp_path, "unreal", None, "   ").ok
+    assert preflight(tmp_path, "unreal", "MIT").basis == "license"

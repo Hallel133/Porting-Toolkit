@@ -135,6 +135,12 @@ pub struct GameInfo {
     /// include any of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_license: Option<String>,
+    /// Permission from the game's rights holder to port it, as the owner
+    /// recorded it (who granted it, when, for what). It lets the Advanced
+    /// agent work on a game that is not the owner's own or open; it never
+    /// allows packing game files (that is `content_license` only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub porting_permission: Option<String>,
     /// Icon chosen for the port, relative to the project (`art/icon.png`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
@@ -397,6 +403,15 @@ impl Manifest {
             .content_license
             .as_deref()
             .is_some_and(license_allows_redistribution)
+    }
+
+    /// The recorded permission to port the game, if any (trimmed, non-empty).
+    pub fn porting_permission(&self) -> Option<&str> {
+        self.game
+            .porting_permission
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
     }
 
     /// Checks the manifest. Errors block packing; warnings are shown.
@@ -703,6 +718,21 @@ mod tests {
         assert!(is_safe_relative_path("a/b.txt"));
         assert!(!is_safe_relative_path("a//b"));
         assert!(!is_safe_relative_path("C:/x"));
+    }
+
+    #[test]
+    fn porting_permission_never_allows_packing() {
+        let mut m = Manifest::new("demo");
+        m.game.porting_permission = Some("  Written permission from Studio X, 2026-12-17  ".into());
+        let back: Manifest = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+        assert_eq!(back.game.porting_permission, m.game.porting_permission);
+        assert_eq!(
+            m.porting_permission(),
+            Some("Written permission from Studio X, 2026-12-17")
+        );
+        assert!(!m.allows_redistribution());
+        m.game.porting_permission = Some("   ".into());
+        assert_eq!(m.porting_permission(), None);
     }
 
     #[test]

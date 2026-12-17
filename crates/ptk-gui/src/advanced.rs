@@ -585,6 +585,7 @@ impl App {
             },
             budget_usd: budget,
             content_license: manifest.game.content_license.clone(),
+            porting_permission: manifest.porting_permission().map(str::to_owned),
             engine: manifest.game.engine.clone(),
         };
         if let Err(e) = client.send(&cmd) {

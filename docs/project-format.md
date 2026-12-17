@@ -53,6 +53,7 @@ copy of the game, build output) is ignored by `ptk pack`.
 | `version` | Version of the community project. |
 | `license` | License of the community work (recipes, patches). Default `MIT`. |
 | `game.title`, `engine`, `source_platform` | Filled by `ptk scan --record`. |
+| `game.porting_permission` | Permission from the game's rights holder to port it, as you recorded it (who, when, what). Lets Advanced mode work on the game's native code; never allows packing its files. |
 | `game.content_license` | License of the **game's own files**. Only an open license (MIT, GPL, CC0, …) or `LicenseRef-Own-Work` lets game content be packed. Missing means proprietary. |
 | `targets` | Ids from `ptk targets`. Unknown ids are warnings. |
 | `options` | Advanced options per asset category (below). |

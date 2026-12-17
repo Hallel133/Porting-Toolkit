@@ -102,6 +102,9 @@ pub enum AgentCmd {
         budget_usd: Option<f64>,
         #[serde(skip_serializing_if = "Option::is_none")]
         content_license: Option<String>,
+        /// The rights holder's permission recorded in the project.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        porting_permission: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         engine: Option<String>,
     },
@@ -436,6 +439,7 @@ mod tests {
             model: DEFAULT_MODEL.into(),
             budget_usd: Some(2.5),
             content_license: None,
+            porting_permission: None,
             engine: Some("godot".into()),
         };
         assert_eq!(

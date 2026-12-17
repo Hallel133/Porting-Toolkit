@@ -42,7 +42,9 @@ to make a port work. The same model applies:
   license checks, and refuses console packages and dumps of commercial
   games.
 - Native code is analysed only for games that are the owner's own work or
-  openly licensed (`game.content_license`).
+  openly licensed (`game.content_license`), or whose rights holder gave the
+  owner permission to port them (`game.porting_permission`, which records
+  who granted it). That permission never lets game files into a pack.
 - Its patches carry text changes only; binary game files never go into a
   patch or a pack.
 
