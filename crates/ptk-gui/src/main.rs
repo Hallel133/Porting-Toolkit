@@ -52,6 +52,8 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<(Config, [f32; 2]), 
             "--run" => config.auto_run = true,
             "--scroll-bottom" => config.scroll_bottom = true,
             "--smoke" => config.smoke = true,
+            // Screenshots of the Advanced page with sample content.
+            "--agent-demo" => config.agent_demo = Some(value("--agent-demo")?),
             "-h" | "--help" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other:?}\n{USAGE}")),
         }

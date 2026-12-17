@@ -316,6 +316,8 @@ pub struct Config {
     /// Keep the page scrolled to its end (screenshots of long pages).
     pub scroll_bottom: bool,
     pub smoke: bool,
+    /// `--agent-demo chat|approval|plan`: sample content on the Advanced page.
+    pub agent_demo: Option<String>,
     /// Install the native menu bar (macOS; never in tests).
     pub native_menu: bool,
 }
@@ -532,7 +534,11 @@ impl App {
             project_edit: None,
             save_error: None,
             settings_edit: None,
-            agent: crate::advanced::AgentUi::default(),
+            agent: config
+                .agent_demo
+                .as_deref()
+                .map(crate::advanced::AgentUi::demo)
+                .unwrap_or_default(),
             tx,
             rx,
             menu_rx,
