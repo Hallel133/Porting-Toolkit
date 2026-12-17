@@ -8,11 +8,13 @@
 //!   for checking a user's own game files against recorded hashes.
 //! - [`hash`]: SHA-256 helpers.
 //! - [`engine`]: the JSON-RPC client that talks to the Python engine.
+//! - [`agent`]: the client for the Advanced agent (`engine/ptk_agent`).
 //!
 //! The toolkit is a tool, not a distribution channel for games: a `.ptk` file
 //! carries recipes, settings, community patches and hashes, never original
 //! game files. See `docs/legal.md`.
 
+pub mod agent;
 pub mod art;
 pub mod banner;
 pub mod category;
@@ -32,6 +34,7 @@ pub mod project;
 pub mod routes;
 pub mod scan;
 pub mod sdk;
+pub mod secrets;
 pub mod serve;
 pub mod settings;
 pub mod submit;

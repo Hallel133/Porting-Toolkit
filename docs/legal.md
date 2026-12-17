@@ -33,6 +33,19 @@ supplies **their own copy**:
 - `ptk scan` detects engines from file names and executable headers only.
   It does not decrypt, unpack or decode protected archives.
 
+## Advanced mode (the Claude agent)
+
+The agent in [Advanced mode](agent.md) edits a copy of a game the owner has,
+to make a port work. The same model applies:
+
+- It never decrypts, cracks or bypasses DRM, encryption, signatures or
+  license checks, and refuses console packages and dumps of commercial
+  games.
+- Native code is analysed only for games that are the owner's own work or
+  openly licensed (`game.content_license`).
+- Its patches carry text changes only; binary game files never go into a
+  patch or a pack.
+
 ## What contributors must do
 
 - Only add patches and code you wrote, or that you may share under the

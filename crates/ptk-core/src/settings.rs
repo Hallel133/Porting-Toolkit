@@ -36,6 +36,15 @@ pub struct AppSettings {
     /// merged; empty: the default index.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marketplace_sources: Vec<String>,
+    /// Advanced mode: the model (default `agent::DEFAULT_MODEL`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_model: Option<String>,
+    /// Advanced mode: the mode a new session starts in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_mode: Option<crate::agent::Mode>,
+    /// Advanced mode: stop a session when its cost reaches this many USD.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_budget_usd: Option<f64>,
     /// Unknown fields from newer versions survive a save.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -63,6 +72,13 @@ impl AppSettings {
         }
         let text = serde_json::to_string_pretty(&out).expect("settings serialize") + "\n";
         fs::write(&p, text).map_err(io_ctx(p.display().to_string()))
+    }
+
+    pub fn agent_model(&self) -> String {
+        self.agent_model
+            .clone()
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| crate::agent::DEFAULT_MODEL.to_owned())
     }
 
     /// Folder for new projects.

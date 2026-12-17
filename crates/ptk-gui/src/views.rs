@@ -204,6 +204,7 @@ impl App {
             View::Overview => self.project_page(ui),
             View::Scan => self.scan_page(ui),
             View::Export => self.export_page(ui),
+            View::Advanced => self.advanced_page(ui),
         }
     }
 
@@ -1718,6 +1719,7 @@ impl App {
                 (SettingsTab::Environment, "Environment", pal().accent),
                 (SettingsTab::Marketplace, "Marketplace", pal().accent),
                 (SettingsTab::Targets, "Targets", pal().accent),
+                (SettingsTab::Advanced, "Advanced", pal().accent),
                 (SettingsTab::About, "About", pal().accent),
             ],
         );
@@ -1727,6 +1729,7 @@ impl App {
             SettingsTab::Environment => self.doctor_page(ui),
             SettingsTab::Marketplace => self.market_sources_page(ui),
             SettingsTab::Targets => self.targets_page(ui),
+            SettingsTab::Advanced => self.agent_settings_card(ui),
             SettingsTab::About => self.about_page(ui),
         }
     }

@@ -38,7 +38,7 @@ jobs:
 
       - name: Python engine environment
         working-directory: engine
-        run: uv sync --locked
+        run: uv sync --locked --extra agent
 
       - name: cargo fmt
         run: cargo fmt --all --check

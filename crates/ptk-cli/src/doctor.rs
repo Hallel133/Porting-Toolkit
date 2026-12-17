@@ -6,9 +6,14 @@ use ptk_core::doctor::{self, Status};
 
 use crate::style::Style;
 
-pub fn run(style: &Style, no_install: bool) -> anyhow::Result<ExitCode> {
+pub fn run(style: &Style, no_install: bool, agent: bool) -> anyhow::Result<ExitCode> {
     println!("{}", style.heading("ptk doctor"));
-    let checks = doctor::run(!no_install);
+    let mut checks = doctor::run(!no_install);
+    if agent {
+        // Replace the plain Advanced agent line with one that installs.
+        checks.retain(|c| c.name != "Advanced agent");
+        checks.push(doctor::agent_check(true));
+    }
     for c in &checks {
         let mark = match c.status {
             Status::Ok => style.ok(),

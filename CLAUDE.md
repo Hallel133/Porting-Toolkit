@@ -7,6 +7,7 @@ A community tool to manage, convert, export and import game projects between pla
 
 - Rust workspace: `crates/ptk-core` (manifest, targets, `.ptk` pack/unpack, verify, hashing, engine RPC client, plus shared operations `scan`/`project`/`doctor`/`plugins`/`banner`), `crates/ptk-cli` (binary `ptk`, clap), `crates/ptk-gui` (binary `ptk-gui`, egui 0.33 desktop app).
 - Python engine: `engine/ptk_engine` (uv + pytest, standard library only, Python 3.11+). Detection, plugin validation and the plugin runtime (`runtime.py` → `host.py`, API in `api.py`, format readers in `formats/`); Rust runs it as a subprocess over JSON-RPC on stdin/stdout.
+- Advanced mode: `engine/ptk_agent` (separate process `python -m ptk_agent`, needs the optional `agent` extra = claude-agent-sdk; bidirectional JSON-lines protocol in `protocol.py`), Rust client `crates/ptk-core/src/agent.rs`, API key in `secrets.rs` (macOS Keychain), CLI `ptk agent`, GUI `crates/ptk-gui/src/advanced.rs`. Docs: `docs/agent.md`.
 - Built-in plugins: `engine/plugins/*` (12, API 2). Marketplace (installable, **not built in, not shipped**) runtime plugins: `marketplace/plugins/*` (30, incl. ps5-import).
 - Engine catalog: `engine/ptk_engine/data/engines.json` (189 entries: status, runtime, plugin, detection rules, samples), read by `signatures.py` and by Rust `routes.rs` (`include_str!`). Edit the JSON, then `python3 tools/gen_engines_doc.py` (a test checks `docs/engines.md` is current).
 - Docs: `README.md`, `ARCHITECTURE.md` (protocol, layout), `docs/project-format.md`, `docs/plugins.md`, `docs/legal.md`.
@@ -14,6 +15,7 @@ A community tool to manage, convert, export and import game projects between pla
 
 ## Non-negotiable rules
 - A tool, not a distribution channel. `.ptk` files contain recipes, settings, community patches and SHA-256 hashes, **never** game files or decompiled code. `ptk pack` refuses third-party files (manifest `third_party` globs, copies of recorded game files by hash, engine archives) unless `game.content_license` is redistributable (open license or `LicenseRef-Own-Work`). Never weaken this.
+- The Advanced agent works only on a copy (`<project>/.ptk/agent/<id>/game`), is kept to the session folder by a PreToolUse hook (`policy.Rules`), and refuses console packages and native-code engines unless `content_license` is own/open (`policy.preflight`). Its system prompt forbids DRM/encryption bypass. Never weaken these. `policy.OPEN_LICENSES` must equal `manifest::REDISTRIBUTABLE_LICENSES` (a test checks).
 - `ptk scan` uses names, 4-byte executable headers and the first 16 bytes of files an engine rule names (`head` rules in the catalog); never decode or extract archives.
 - NoVA (owner's RISC-V SoC) is out of scope until the owner's NoVA SDK exists. It plugs in via `[[target]]` TOML in `<data>/targets/` with `export_backend` = an export plugin id. Keep that path working.
 - `LICENSE` is MIT (owner's choice, 2026-11-09).
@@ -30,7 +32,7 @@ export PATH="$HOME/.cargo/bin:$PATH"          # cargo is not on the default PATH
 cargo test --workspace                        # 93 Rust tests, starts the real Python engine
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-(cd engine && uv run pytest)                  # 537 Python tests (+1 skipped; compiles the Swift wrapper on macOS; builds a real APK when the Android SDK is installed)
+(cd engine && uv sync --extra agent && uv run python -m pytest)   # Python tests (agent tests need the extra) (+1 skipped; compiles the Swift wrapper on macOS; builds a real APK when the Android SDK is installed)
 (cd engine && PTK_TOOL_TESTS=1 uv run pytest -k real)       # also runs real FFmpeg encodes
 (cd engine && PTK_GUI_TESTS=1 uv run pytest -k macos_app)   # also opens the wrapper app and checks the page loaded
 cargo run -q -p ptk-cli -- scan fixtures/games/unity-windows
@@ -198,7 +200,15 @@ The owner pasted a v1.0 prompt (v2 pipeline detect/stage/convert/package, APFS c
 - Catalog: `ps5` (eboot.bin + sce_sys/param.json + sce_module/, runtime AnyPS5, plugin ps5-export) and `ps4` (param.sfo; detection only, shadPS4 named).
 - Marketplace `ps5-import` (recipe ps5.json: title ID/name/version, modules, ELF vs SELF from the first 4 bytes; warns when encrypted) and `ps5-export` (refuses SELF: Porting Toolkit never decrypts; runs the relinker at export time, cached by content, `--windows`/`--macos`; layout `<Title>.elf|.exe`, `libs/`, `app0/` + `.guest.prx`; zip off by default; macOS host needs `--set relinker=` (self-built), macOS target needs `--set libs=`). Tests use a fake relinker (`engine/tests/test_ps5.py`). **Not run with the real relinker or a real title.**
 
+## Done (2026-12-17, Advanced mode: a Claude agent)
+- Owner asked for an "Advanced" tab where a Claude agent is a smarter, more flexible porter: diagnose failed exports, edit game files, analyse formats, retry, with file uploads and Auto / Manual / Plan modes. Limits agreed with the owner: no DRM/encryption bypass, no console dumps or unofficial copies (the owner's GTA VI Xbox folder is out of scope), native-code RE only for own/open games.
+- `engine/ptk_agent`: `workspace.py` (session folder, APFS clone `cp -cR`, git per turn, undo, patch export without binaries, uploads, skills install), `policy.py` (preflight, read/write roots, network/install commands need the owner), `session.py` (Claude Agent SDK `ClaudeSDKClient`; modes map to SDK `acceptEdits`/`default`/`plan`; `can_use_tool` asks the owner; ExitPlanMode becomes a `plan` event, approval returns `PermissionUpdate(setMode)`; PreToolUse hook denies outside paths), `tools.py` (MCP tools `mcp__ptk__scan|export|verify` that run the `ptk` CLI, path from `PTK_CLI`), `skills/*/SKILL.md` (8). Default model `claude-opus-5-5`.
+- Rust: `ptk-core::agent` (AgentCmd/AgentEvent, AgentClient with a reader thread), `secrets` (Keychain via `security -i` on stdin), settings `agent_model|agent_mode|agent_budget_usd`, `doctor::agent_check` (+ `ptk doctor --agent` installs `engine[agent]`). CLI `ptk agent`. GUI: View::Advanced (⌘6), Settings → Advanced.
+- Tests: 16 Python (fake SDK client, no API calls), Rust protocol/client/GUI-state tests. **Not run against the real API** (needs the owner's key and spends money).
+- `uv run pytest` on this Mac picks the system pytest when the checkout path has a space (`/Volumes/External APFS/...`): use `uv run python -m pytest`. Two `test_texconv.py` tests fail there for the same reason (their fake tool's shebang); they pass in a path without spaces.
+
 ## Next task
+- Owner: `ptk doctor --agent`, add the API key (Settings → Advanced), then try a session on a real Godot or Ren'Py game whose export fails, in Plan mode first. Report what the agent got wrong.
 0. Owner: try one runtime plugin from the Marketplace with a game they own (ScummVM with Beneath a Steel Sky, which is freeware, is the easiest). A second host (Codeberg, docs/marketplace-hosting.md) is only needed if GitHub breaks again. When a plugin changes, bump its version, rebuild the marketplace files and push them to ptk-marketplace.
 1. Owner: re-export Buckshot Roulette for macOS and check the gray screen is gone and Steam features work; check the web build's loading screen. Try the Game page, Settings → Defaults, Icon & poster.
 2. Owner: try a real Godot game and a real RPG Maker MV/MZ game (`ptk import <build>` then `ptk export`, or the app's Export tab); open the Godot `.app` on the Mac (not done by Claude). Check the macOS menu bar. Create the ptk-marketplace repo (see above).

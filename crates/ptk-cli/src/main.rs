@@ -1,5 +1,6 @@
 //! `ptk`: the Porting Toolkit command line.
 
+mod agent;
 mod banner;
 mod community;
 mod convert;
@@ -74,6 +75,29 @@ enum Command {
         /// Only check; do not create or update the managed environment
         #[arg(long)]
         no_install: bool,
+        /// Also set up Advanced mode (installs claude-agent-sdk)
+        #[arg(long)]
+        agent: bool,
+    },
+    /// Advanced mode: work on a copy of the game with a Claude agent (needs an API key)
+    Agent {
+        /// Game folder (default: the project's game)
+        game: Option<PathBuf>,
+        /// Project folder (exports, patches and the game's license)
+        #[arg(short, long)]
+        project: Option<PathBuf>,
+        /// auto, manual or plan (default: from settings, else manual)
+        #[arg(long)]
+        mode: Option<String>,
+        /// Model id (default: claude-opus-5-5)
+        #[arg(long)]
+        model: Option<String>,
+        /// Stop when the session costs this many USD
+        #[arg(long, value_name = "USD")]
+        budget: Option<f64>,
+        /// Continue an earlier session folder (<project>/.ptk/agent/<id>)
+        #[arg(long, value_name = "SESSION")]
+        resume: Option<PathBuf>,
     },
     /// Detect the engine and contents of a game folder (names only, nothing is decoded)
     Scan {
@@ -454,7 +478,25 @@ fn run(cli: Cli, style: &Style) -> anyhow::Result<ExitCode> {
         Command::Info { project, json } => project::info(style, &project, json),
         Command::Options { project, action } => project::options(style, &project, action),
         Command::Targets { json } => project::targets(style, json),
-        Command::Doctor { no_install } => doctor::run(style, no_install),
+        Command::Doctor { no_install, agent } => doctor::run(style, no_install, agent),
+        Command::Agent {
+            game,
+            project,
+            mode,
+            model,
+            budget,
+            resume,
+        } => agent::run(
+            style,
+            agent::Args {
+                game,
+                project,
+                mode,
+                model,
+                budget,
+                resume,
+            },
+        ),
         Command::Scan {
             game_dir,
             json,

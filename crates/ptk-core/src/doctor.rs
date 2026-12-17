@@ -243,6 +243,7 @@ pub fn run(install: bool) -> Vec<Check> {
     });
 
     out.extend(tools);
+    out.push(agent_check(false));
     out.push(check(
         Status::Ok,
         "Data folder",
@@ -250,6 +251,91 @@ pub fn run(install: bool) -> Vec<Check> {
         None,
     ));
     out
+}
+
+/// Advanced mode: is the Claude Agent SDK importable by the engine's
+/// Python? With `install`, adds the engine's `agent` extra to the managed
+/// environment (`uv pip install -e engine[agent]`).
+pub fn agent_check(install: bool) -> Check {
+    const NAME: &str = "Advanced agent";
+    let command = match crate::engine::locate() {
+        Ok(c) => c,
+        Err(e) => {
+            return check(
+                Status::Fail,
+                NAME,
+                e.to_string().lines().next().unwrap_or_default(),
+                Some("run `ptk doctor` first"),
+            );
+        }
+    };
+    let probe = || {
+        let mut cmd = Command::new(&command.program);
+        cmd.args([
+            "-c",
+            "import claude_agent_sdk, ptk_agent; print(claude_agent_sdk.__version__)",
+        ]);
+        for (k, v) in &command.env {
+            cmd.env(k, v);
+        }
+        cmd.output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    };
+    let mut installed = probe();
+    if installed.is_none() && install {
+        let uv = which("uv");
+        let source = engine_source_dir();
+        match (uv, source) {
+            (Some(uv), Some(source)) => {
+                let out = Command::new(uv)
+                    .args(["pip", "install", "--quiet", "--python"])
+                    .arg(&command.program)
+                    .arg("--editable")
+                    .arg(format!("{}[agent]", source.display()))
+                    .output();
+                if let Ok(o) = &out
+                    && !o.status.success()
+                {
+                    return check(
+                        Status::Fail,
+                        NAME,
+                        format!("installing claude-agent-sdk failed: {}", tail(&o.stderr)),
+                        Some("rerun with network access"),
+                    );
+                }
+                installed = probe();
+            }
+            _ => {
+                return check(
+                    Status::Fail,
+                    NAME,
+                    "uv or the engine source folder was not found",
+                    Some("install uv, then run `ptk doctor --agent`"),
+                );
+            }
+        }
+    }
+    let key = match crate::secrets::key_source() {
+        crate::secrets::KeySource::Environment => "API key from ANTHROPIC_API_KEY",
+        crate::secrets::KeySource::Keychain => "API key in the Keychain",
+        crate::secrets::KeySource::Missing => "no API key yet",
+    };
+    match installed {
+        Some(v) => check(
+            Status::Ok,
+            NAME,
+            format!("claude-agent-sdk {v}, {key}"),
+            None,
+        ),
+        None => check(
+            Status::Warn,
+            NAME,
+            "claude-agent-sdk is not installed (only needed for Advanced mode)",
+            Some("run `ptk doctor --agent`, or press Set up in Settings > Advanced"),
+        ),
+    }
 }
 
 /// One line per compression tool (a missing tool is a warning: the files

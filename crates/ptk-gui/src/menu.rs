@@ -68,12 +68,13 @@ pub enum Command {
 }
 
 /// Views in navigation order, with their ⌘-number.
-pub const NAV: [View; 5] = [
+pub const NAV: [View; 6] = [
     View::Projects,
     View::Marketplace,
     View::Overview,
     View::Scan,
     View::Export,
+    View::Advanced,
 ];
 
 // The native menu is macOS only; on other platforms these are unused.

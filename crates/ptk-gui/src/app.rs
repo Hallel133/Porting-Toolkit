@@ -41,19 +41,22 @@ pub enum View {
     Overview,
     Scan,
     Export,
+    /// A Claude agent working on a copy of the game.
+    Advanced,
 }
 
 impl View {
-    pub const ALL: [View; 6] = [
+    pub const ALL: [View; 7] = [
         View::Projects,
         View::Marketplace,
         View::Settings,
         View::Overview,
         View::Scan,
         View::Export,
+        View::Advanced,
     ];
     /// The open game's pages. Its advanced options live on the Game page.
-    pub const WORKSPACE: [View; 3] = [View::Overview, View::Scan, View::Export];
+    pub const WORKSPACE: [View; 4] = [View::Overview, View::Scan, View::Export, View::Advanced];
 
     pub fn icon(self) -> &'static str {
         match self {
@@ -63,6 +66,7 @@ impl View {
             View::Overview => "🏠",
             View::Scan => "🔍",
             View::Export => "📦",
+            View::Advanced => "✨",
         }
     }
 
@@ -74,6 +78,7 @@ impl View {
             View::Overview => "Game",
             View::Scan => "Scan",
             View::Export => "Export",
+            View::Advanced => "Advanced",
         }
     }
 
@@ -83,6 +88,7 @@ impl View {
             "home" | "welcome" => Some(View::Projects),
             "project" | "overview" | "options" => Some(View::Overview),
             "share" => Some(View::Export),
+            "agent" | "claude" => Some(View::Advanced),
             "plugins" | "market" | "installed" => Some(View::Marketplace),
             "doctor" | "targets" | "about" | "sources" => Some(View::Settings),
             _ => None,
@@ -102,6 +108,7 @@ pub enum SettingsTab {
     Environment,
     Marketplace,
     Targets,
+    Advanced,
     About,
 }
 
@@ -272,6 +279,10 @@ pub enum Msg {
     CopyChecked(String, Result<ptk_core::market::CopyCheck, String>),
     /// A marketplace poster downloaded into the cache (by URL).
     Poster(String, Result<PathBuf, String>),
+    /// An event from the Advanced agent.
+    Agent(ptk_core::agent::AgentEvent),
+    /// "Install agent components" finished.
+    AgentSetup(Check),
 }
 
 pub enum Downloaded {
@@ -279,7 +290,7 @@ pub enum Downloaded {
     Project(PathBuf),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToastKind {
     Info,
     Ok,
@@ -402,6 +413,8 @@ pub struct App {
     /// Why the last automatic save of ptk.json failed (it waits for the next edit).
     pub save_error: Option<String>,
     settings_edit: Option<(ptk_core::settings::AppSettings, Instant)>,
+    /// The Advanced page's agent session.
+    pub agent: crate::advanced::AgentUi,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     menu_rx: Receiver<Command>,
@@ -519,6 +532,7 @@ impl App {
             project_edit: None,
             save_error: None,
             settings_edit: None,
+            agent: crate::advanced::AgentUi::default(),
             tx,
             rx,
             menu_rx,
@@ -796,7 +810,12 @@ impl App {
         self.toast = Some((text, kind, Instant::now()));
     }
 
-    fn spawn(
+    /// A sender for messages from other threads (the agent's events).
+    pub fn sender(&self) -> Sender<Msg> {
+        self.tx.clone()
+    }
+
+    pub fn spawn(
         &mut self,
         ctx: &egui::Context,
         label: &str,
@@ -1462,13 +1481,26 @@ impl App {
         while let Ok(msg) = self.rx.try_recv() {
             if !matches!(
                 msg,
-                Msg::ScanProgress(_) | Msg::PluginProgress(..) | Msg::Poster(..)
+                Msg::ScanProgress(_) | Msg::PluginProgress(..) | Msg::Poster(..) | Msg::Agent(_)
             ) {
                 self.busy = None;
             }
             match msg {
                 Msg::ScanProgress(n) => self.scan_progress = Some(n),
                 Msg::PluginProgress(f, text) => self.plugin_progress = Some((f, text)),
+                Msg::Agent(e) => self.on_agent_event(e),
+                Msg::AgentSetup(check) => {
+                    let ok = check.status == ptk_core::doctor::Status::Ok;
+                    self.notify(
+                        check.detail.clone(),
+                        if ok { ToastKind::Ok } else { ToastKind::Error },
+                    );
+                    if let Some(d) = &mut self.doctor {
+                        d.retain(|c| c.name != check.name);
+                        d.push(check.clone());
+                    }
+                    self.agent.setup = Some(check);
+                }
                 Msg::Poster(url, r) => {
                     self.posters.insert(url, r.ok());
                 }
@@ -1965,8 +1997,12 @@ impl App {
                 .filter_map(|f| f.path.clone())
                 .collect()
         });
-        for p in dropped {
-            self.handle_drop(&p);
+        if self.view == View::Advanced && self.agent.ready {
+            self.attach_dropped(&dropped);
+        } else {
+            for p in dropped {
+                self.handle_drop(&p);
+            }
         }
 
         egui::TopBottomPanel::top("tabs")

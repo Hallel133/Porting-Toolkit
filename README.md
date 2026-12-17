@@ -205,6 +205,17 @@ JSON index on GitHub. `ptk market list|install`, `ptk sdk new|validate|install`,
 `ptk market outdated` (updates for what you installed).
 See [docs/marketplace.md](docs/marketplace.md).
 
+## Advanced mode: a Claude agent
+
+When a plugin is not enough, the **Advanced** tab (or `ptk agent`) starts a
+Claude agent on a copy of the game: it reads the export log, finds the cause,
+fixes scripts and configs, writes converters for unreadable formats, and
+exports again until it passes. Choose **Auto**, **Manual** (approve every
+step) or **Plan** (diagnose, then approve a plan); attach logs and
+screenshots; undo any turn; save the fix as a patch or a reusable skill. It
+needs `ptk doctor --agent` and your own Anthropic API key. See
+[docs/agent.md](docs/agent.md).
+
 ## Commands
 
 | Command | What it does |
@@ -228,6 +239,7 @@ See [docs/marketplace.md](docs/marketplace.md).
 | `ptk sdk new\|validate\|install` | SDKs: new platforms and their exporters |
 | `ptk market list\|install\|check\|outdated\|submit` | Community marketplace: browse, install, check your copy against a port, updates, publish (release + pull request via gh) |
 | `ptk publish <path>` | Package a plugin, SDK or .ptk for the marketplace |
+| `ptk agent [game] -p PROJECT` | Advanced mode: a Claude agent fixes a failed port on a copy of the game (`--mode auto\|manual\|plan`) |
 
 `ptk scan` recognises Unity, Unreal, Godot, RAGE, Source, GameMaker, Ren'Py,
 LÖVE, RPG Maker (MV/MZ and XP/VX/VX Ace), HTML5 games (Construct 2/3,
@@ -250,13 +262,14 @@ Colors are off when output is not a terminal, with `NO_COLOR=1` or `--no-color`.
 - [docs/project-format.md](docs/project-format.md): `ptk.json` and `.ptk` files
 - [docs/plugins.md](docs/plugins.md): plugin format, API, built-in plugins and security model
 - [docs/marketplace.md](docs/marketplace.md): marketplace, SDKs and publishing
+- [docs/agent.md](docs/agent.md): Advanced mode, the Claude agent
 - [docs/legal.md](docs/legal.md): why the toolkit never distributes games
 
 ## Development
 
 ```bash
 cargo test --workspace                # Rust (also starts the Python engine)
-(cd engine && uv run pytest)          # Python engine
+(cd engine && uv sync --extra agent && uv run python -m pytest)   # Python engine and agent
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 ```
 
@@ -324,6 +337,15 @@ MIT. See [LICENSE](LICENSE).
 - **Godot:** עדיין לא נוגעים בקבצים שבתוך ה-‎.pck.
 
 כל תוצאה נבדקת: היא חייבת להיות קטנה ב-3% לפחות, ולשמור על אותו גודל תמונה ואותה שקיפות. בסאונד ובווידאו היא חייבת לשמור על אותו אורך, אותם ערוצים ואותם תגי `LOOPSTART`. קובץ שלא עובר את הבדיקה נשאר כמו שהוא. `ptk assets` מעריך כמה נחסוך בלי לבנות כלום, ו-`ptk tools` מראה את הכלים (FFmpeg,‏ cwebp,‏ oxipng ועוד). התוכנה משתמשת קודם בכלים שמותקנים אצלך, ואם חסר כלי, היא מורידה גרסה נעולה ובודקת אותה לפי SHA-256.
+
+### מצב Advanced: סוכן Claude
+
+כשה-plugin לא מספיק, לשונית **Advanced** (או `ptk agent`) מפעילה סוכן Claude על עותק של המשחק. הסוכן קורא את הלוג של הייצוא, מוצא את הסיבה, מתקן סקריפטים והגדרות, כותב ממירים לפורמטים שלא נקראים, ומייצא שוב עד שזה עובר. המקור שלכם לא משתנה אף פעם.
+
+- **שלושה מצבים:** ‏Auto (עובד לבד בתוך העותק), ‏Manual (כל צעד מחכה לאישור, עם תצוגה מקדימה) ו-Plan (מאבחן ומציע תוכנית לאישור).
+- אפשר לצרף לוגים וצילומי מסך, לבטל כל תור, ולשמור את התיקון כ-patch או כ-skill לשימוש חוזר.
+- צריך `ptk doctor --agent` ומפתח API של Anthropic משלכם. ב-macOS המפתח נשמר ב-Keychain.
+- הסוכן לא פורץ DRM או הצפנה ולא עובד על חבילות קונסולה. פרטים ב-[docs/agent.md](docs/agent.md).
 
 ### Marketplace ו-SDK
 

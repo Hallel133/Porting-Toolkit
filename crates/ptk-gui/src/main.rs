@@ -9,6 +9,7 @@
 //! verify); `--screenshot` saves the window once that work is done and
 //! closes; `--smoke` opens the window for three seconds.
 
+mod advanced;
 mod app;
 mod menu;
 mod theme;
