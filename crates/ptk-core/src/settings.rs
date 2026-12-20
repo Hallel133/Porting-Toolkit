@@ -36,6 +36,15 @@ pub struct AppSettings {
     /// merged; empty: the default index.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marketplace_sources: Vec<String>,
+    /// GUI look: "classic" for the navy one; absent: the design system.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<String>,
+    /// The Advanced tab's agent: model id and effort (absent: defaults).
+    /// The API key is never stored here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_effort: Option<String>,
     /// Unknown fields from newer versions survive a save.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,

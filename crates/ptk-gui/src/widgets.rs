@@ -5,17 +5,87 @@ use eframe::egui::{
     StrokeKind, Ui, vec2,
 };
 
+use ptk_core::banner::ART;
+
 use crate::theme::*;
 
 /// The product name, set in type (the design system has no logo and no
 /// gradients). `size` is the font size.
 pub fn wordmark(ui: &mut Ui, size: f32) -> egui::Response {
+    if pal().classic {
+        return classic_wordmark(ui, size / 10.0);
+    }
     ui.label(
         RichText::new("Porting Toolkit")
             .size(size)
             .strong()
             .color(pal().text),
     )
+}
+
+/// Paints the PORTING TOOLKIT wordmark from the shared banner art, one
+/// rectangle per cell, in editor blues (PORTING) and teals (TOOLKIT).
+fn classic_wordmark(ui: &mut Ui, cell: f32) -> egui::Response {
+    let lines: Vec<Vec<char>> = ART.lines().map(|l| l.chars().collect()).collect();
+    let cols = lines.iter().map(Vec::len).max().unwrap_or(0);
+    let size = vec2(cols as f32 * cell, lines.len() as f32 * cell * 2.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    let painter = ui.painter_at(rect);
+    let warm = [
+        rgb(55, 148, 255),
+        rgb(79, 162, 255),
+        rgb(104, 177, 255),
+        rgb(129, 192, 255),
+        rgb(156, 208, 255),
+    ];
+    let cool = [
+        rgb(78, 201, 176),
+        rgb(70, 190, 190),
+        rgb(62, 178, 204),
+        rgb(55, 165, 218),
+        rgb(48, 152, 230),
+    ];
+    let shadow = rgb(30, 52, 86);
+    for (row, line) in lines.iter().enumerate() {
+        let color = match row {
+            0..=4 => warm[row],
+            6..=10 => cool[row - 6],
+            _ => shadow,
+        };
+        for (col, ch) in line.iter().enumerate() {
+            let fill = match ch {
+                '█' => color,
+                '░' => shadow,
+                _ => continue,
+            };
+            let min = rect.min + vec2(col as f32 * cell, row as f32 * cell * 2.0);
+            painter.rect_filled(
+                Rect::from_min_size(min, vec2(cell + 0.3, cell * 2.0 + 0.3)),
+                0.0,
+                fill,
+            );
+        }
+    }
+    response
+}
+
+/// The app mark: a rounded blue square with "PT".
+pub fn logo(ui: &mut Ui, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, CornerRadius::same((size * 0.28) as u8), pal().primary);
+    let bar = Rect::from_min_max(
+        egui::pos2(rect.min.x + size * 0.24, rect.max.y - size * 0.2),
+        egui::pos2(rect.max.x - size * 0.24, rect.max.y - size * 0.13),
+    );
+    p.rect_filled(bar, CornerRadius::same(2), pal().teal);
+    p.text(
+        rect.center() - vec2(0.0, size * 0.06),
+        Align2::CENTER_CENTER,
+        "PT",
+        FontId::proportional(size * 0.44),
+        Color32::WHITE,
+    );
 }
 
 /// A segmented control; returns true when the value changed.
@@ -26,10 +96,10 @@ pub fn segmented<T: PartialEq + Copy>(
 ) -> bool {
     let mut changed = false;
     let seg_w = 104.0;
-    let h = CONTROL_HEIGHT;
+    let h = pal().control_height;
     let (rect, _) = ui.allocate_exact_size(vec2(seg_w * options.len() as f32, h), Sense::hover());
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(BUTTON_RADIUS), pal().track);
+        .rect_filled(rect, CornerRadius::same(pal().button_radius), pal().track);
     for (i, (v, label, _color)) in options.iter().enumerate() {
         let r =
             Rect::from_min_size(rect.min + vec2(seg_w * i as f32, 0.0), vec2(seg_w, h)).shrink(3.0);
@@ -41,7 +111,7 @@ pub fn segmented<T: PartialEq + Copy>(
         );
         let selected = *value == *v;
         // The current item: primary fill (design system "current nav item").
-        let radius = CornerRadius::same(BUTTON_RADIUS - 3);
+        let radius = CornerRadius::same(pal().button_radius - 3);
         if selected {
             ui.painter().rect_filled(r, radius, pal().primary);
         } else if response.hovered() {
@@ -136,8 +206,8 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     Frame::new()
         .fill(pal().card)
         .stroke(Stroke::new(1.0_f32, pal().border))
-        .corner_radius(CornerRadius::same(RADIUS_LG))
-        .inner_margin(Margin::same(CARD_PADDING))
+        .corner_radius(CornerRadius::same(pal().card_radius))
+        .inner_margin(Margin::same(pal().card_padding))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             // Plain top-down layout: columns are justified, cards are not.
@@ -214,7 +284,7 @@ pub fn primary(ui: &mut Ui, enabled: bool, text: &str) -> egui::Response {
         }
         let r = ui.add_enabled(enabled, button);
         if r.has_focus() {
-            focus_ring(ui, r.rect, CornerRadius::same(BUTTON_RADIUS));
+            focus_ring(ui, r.rect, CornerRadius::same(pal().button_radius));
         }
         r
     })

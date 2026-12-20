@@ -204,6 +204,7 @@ impl App {
             View::Overview => self.project_page(ui),
             View::Scan => self.scan_page(ui),
             View::Export => self.export_page(ui),
+            View::Advanced => self.agent_page(ui),
         }
     }
 
@@ -1549,10 +1550,10 @@ impl App {
             self.apply_setting(&k, &v);
         }
         if let Some(p) = &mut self.project {
-            if let Some(t) = add {
-                if !p.manifest.targets.contains(&t) {
-                    p.manifest.targets.push(t);
-                }
+            if let Some(t) = add
+                && !p.manifest.targets.contains(&t)
+            {
+                p.manifest.targets.push(t);
             }
             if let Some(t) = remove {
                 p.manifest.targets.retain(|x| *x != t);
@@ -1739,6 +1740,19 @@ impl App {
                 s.default_options.entry(c.id.to_owned()).or_default();
             }
         }
+        card(ui, |ui| {
+            card_title(ui, "Look");
+            let mut look = self.app_settings.look.as_deref() == Some("classic");
+            let c = pal().accent;
+            if widgets::segmented(ui, &mut look, &[(false, "New", c), (true, "Classic", c)]) {
+                self.app_settings.look = look.then(|| "classic".to_owned());
+            }
+            hint(
+                ui,
+                "Classic is the navy look from before the design system.",
+            );
+        });
+        ui.add_space(14.0);
         hint(
             ui,
             "New projects start with these. Each project keeps its own copy, so changing them never changes existing projects. Changes are saved automatically.",
@@ -2751,8 +2765,8 @@ impl App {
                                 let row_update = update_for(&self.market, &p.id, &p.version);
                                 if row_update.is_some() || !p.builtin {
                                     ui.horizontal(|ui| {
-                                        if let Some(e) = row_update {
-                                            if ui
+                                        if let Some(e) = row_update
+                                            && ui
                                                 .add_enabled(
                                                     idle,
                                                     egui::Button::new(format!(
@@ -2761,9 +2775,8 @@ impl App {
                                                     )),
                                                 )
                                                 .clicked()
-                                            {
-                                                update = Some(e);
-                                            }
+                                        {
+                                            update = Some(e);
                                         }
                                         if !p.builtin {
                                             let armed = self.confirm_remove.as_deref()
@@ -3030,12 +3043,11 @@ impl App {
                         }
                         ui.add_space(6.0);
                         ui.horizontal_wrapped(|ui| {
-                            if let Some(e) = &update {
-                                if primary(ui, !busy, &format!("⬆ Update to {}", e.version))
+                            if let Some(e) = &update
+                                && primary(ui, !busy, &format!("⬆ Update to {}", e.version))
                                     .clicked()
-                                {
-                                    action = Some(CheckAction::Update(Box::new(e.clone())));
-                                }
+                            {
+                                action = Some(CheckAction::Update(Box::new(e.clone())));
                             }
                             match &state {
                                 PluginState::BuiltIn => {

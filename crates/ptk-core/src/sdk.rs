@@ -123,10 +123,10 @@ pub fn validate(dir: &Path, engine: &mut EngineClient) -> Result<SdkReport> {
     // or between files are reported.
     let mut registry = TargetRegistry::builtin();
     for f in sorted_children(&dir.join("targets"), false) {
-        if f.extension().is_some_and(|e| e == "toml") {
-            if let Err(e) = registry.load_file(&f) {
-                report.errors.push(e.to_string());
-            }
+        if f.extension().is_some_and(|e| e == "toml")
+            && let Err(e) = registry.load_file(&f)
+        {
+            report.errors.push(e.to_string());
         }
     }
     report.targets = registry

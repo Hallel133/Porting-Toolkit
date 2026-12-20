@@ -3,9 +3,13 @@
 //! its dark theme only (owner's choice), the system font, generous controls,
 //! and a clear look for every state (hover, pressed, focus, disabled).
 //!
-//! Views take colors from `pal()`.
+//! The navy look it replaced is still there as "Classic"
+//! (`AppSettings::look`, Settings > Defaults).
+//!
+//! Views take colors and shape from `pal()`.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use eframe::egui::{
     self, Color32, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Visuals,
@@ -60,6 +64,13 @@ pub struct Palette {
     pub yellow: Color32,
     pub orange: Color32,
     pub purple: Color32,
+    /// Text on a selection and the color of the header mark differ in the
+    /// classic look; shape does too.
+    pub classic: bool,
+    pub button_radius: u8,
+    pub card_radius: u8,
+    pub card_padding: i8,
+    pub control_height: f32,
 }
 
 pub const DARK: Palette = Palette {
@@ -91,11 +102,69 @@ pub const DARK: Palette = Palette {
     yellow: hex(0xe3d27a),
     orange: hex(0xe8a07c),
     purple: hex(0xc99ae8),
+    classic: false,
+    button_radius: 13,
+    card_radius: 18,
+    card_padding: 24,
+    control_height: 34.0,
 };
 
-/// The palette (the design system's dark theme).
+/// The look before the design system: deep navy with editor accents.
+pub const CLASSIC: Palette = Palette {
+    page: rgb(14, 26, 46),
+    header: rgb(10, 19, 35),
+    card: rgb(21, 38, 64),
+    control: rgb(28, 49, 80),
+    hover: rgb(34, 58, 94),
+    track: rgb(11, 21, 38),
+    pressed: rgb(38, 79, 120),
+    border: rgb(36, 58, 92),
+    border_strong: rgb(44, 70, 108),
+    text: rgb(212, 219, 230),
+    text_muted: rgb(139, 155, 180),
+    text_faint: rgb(92, 110, 138),
+    primary: rgb(0, 122, 204),
+    primary_hover: rgb(20, 136, 216),
+    primary_active: rgb(0, 100, 170),
+    on_primary: rgb(255, 255, 255),
+    accent: rgb(55, 148, 255),
+    selection: rgb(38, 79, 120),
+    success: rgb(137, 209, 133),
+    warning: rgb(204, 167, 0),
+    danger: rgb(244, 135, 113),
+    disabled_bg: rgb(28, 49, 80),
+    disabled_text: rgb(139, 155, 180),
+    shadow: Color32::from_black_alpha(170),
+    teal: rgb(78, 201, 176),
+    yellow: rgb(220, 220, 170),
+    orange: rgb(206, 145, 120),
+    purple: rgb(197, 134, 192),
+    classic: true,
+    button_radius: 6,
+    card_radius: 12,
+    card_padding: 18,
+    control_height: 28.0,
+};
+
+static CLASSIC_ON: AtomicBool = AtomicBool::new(false);
+
+/// The palette on screen: the design system's dark theme, or Classic.
 pub fn pal() -> &'static Palette {
-    &DARK
+    if CLASSIC_ON.load(Ordering::Relaxed) {
+        &CLASSIC
+    } else {
+        &DARK
+    }
+}
+
+/// Switches the look when the setting changed ("classic", or anything else
+/// for the design system). Cheap enough to call every frame.
+pub fn set_look(ctx: &egui::Context, look: Option<&str>) {
+    let classic = look == Some("classic");
+    if CLASSIC_ON.swap(classic, Ordering::Relaxed) != classic {
+        ctx.style_mut_of(egui::Theme::Dark, |s| apply(s, pal()));
+        ctx.request_repaint();
+    }
 }
 
 // Type scale (design system: display 32, title 24, heading 18, body 16,
@@ -106,14 +175,8 @@ pub const HEADING: f32 = 16.0;
 pub const BODY: f32 = 14.0;
 pub const BODY_SM: f32 = 12.5;
 
-// Shape (buttons-radius, radius-sm, radius-lg) and spacing.
-pub const BUTTON_RADIUS: u8 = 13;
+// radius-sm; the other radii and paddings differ per look (`Palette`).
 pub const RADIUS_SM: u8 = 8;
-pub const RADIUS_LG: u8 = 18;
-/// Card and dialog padding (space-5).
-pub const CARD_PADDING: i8 = 24;
-/// Minimum height of buttons and inputs (control-height 44; denser here).
-pub const CONTROL_HEIGHT: f32 = 34.0;
 
 /// Loads the system UI font on macOS when present (never bundled), falling
 /// back to egui's built-in fonts. `PTK_GUI_FONTS=builtin` skips it.
@@ -121,6 +184,22 @@ fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     if std::env::var("PTK_GUI_FONTS").as_deref() == Ok("builtin") {
         return fonts;
+    }
+    // Hebrew letters, which the fonts above do not have (last fallback).
+    for path in [
+        "/System/Library/Fonts/SFHebrew.ttf",
+        "C:\\Windows\\Fonts\\segoeui.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansHebrew-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ] {
+        if let Ok(bytes) = std::fs::read(path) {
+            let data = Arc::new(FontData::from_owned(bytes));
+            fonts.font_data.insert("hebrew".into(), data);
+            for family in fonts.families.values_mut() {
+                family.push("hebrew".into());
+            }
+            break;
+        }
     }
     let candidates: [(&str, &str, FontFamily); 2] = [
         (
@@ -154,7 +233,7 @@ fn fonts() -> FontDefinitions {
 pub fn install(ctx: &egui::Context) {
     ctx.set_fonts(fonts());
     ctx.set_theme(egui::ThemePreference::Dark);
-    ctx.style_mut_of(egui::Theme::Dark, |s| apply(s, &DARK));
+    ctx.style_mut_of(egui::Theme::Dark, |s| apply(s, pal()));
 }
 
 pub fn apply(style: &mut egui::Style, p: &Palette) {
@@ -169,18 +248,18 @@ pub fn apply(style: &mut egui::Style, p: &Palette) {
     // At least space-3 (12) between buttons; space-2 (8) between rows.
     style.spacing.item_spacing = egui::vec2(12., 8.);
     style.spacing.button_padding = egui::vec2(16., 6.);
-    style.spacing.interact_size.y = CONTROL_HEIGHT;
+    style.spacing.interact_size.y = p.control_height;
     style.spacing.combo_width = 160.;
     style.spacing.text_edit_width = 360.;
     style.spacing.menu_margin = egui::Margin::same(8);
-    style.spacing.window_margin = egui::Margin::same(CARD_PADDING);
+    style.spacing.window_margin = egui::Margin::same(p.card_padding);
 
     let mut v = Visuals::dark();
     v.override_text_color = Some(p.text);
     v.panel_fill = p.page;
     v.window_fill = p.card;
     v.window_stroke = Stroke::new(1.0_f32, p.border);
-    v.window_corner_radius = RADIUS_LG.into();
+    v.window_corner_radius = p.card_radius.into();
     v.menu_corner_radius = RADIUS_SM.into();
     // Shadows only on dialogs, menus and toasts (shadow-raised: 0 12 32).
     v.window_shadow = egui::Shadow {
@@ -213,7 +292,7 @@ pub fn apply(style: &mut egui::Style, p: &Palette) {
         w.bg_fill = fill;
         w.weak_bg_fill = fill;
         w.bg_stroke = Stroke::new(1.0_f32, stroke);
-        w.corner_radius = BUTTON_RADIUS.into();
+        w.corner_radius = p.button_radius.into();
         w.expansion = 0.;
         w.fg_stroke = Stroke::new(1.5_f32, p.text);
     }

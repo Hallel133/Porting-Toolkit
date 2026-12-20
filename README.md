@@ -77,6 +77,12 @@ the default format (algorithm) per asset type. On macOS
 it has a real menu bar with the usual shortcuts (⌘N, ⌘I import, ⌘O, ⌘S,
 ⌘1–⌘5, ⌘, settings). Drop a game, a project or a `.ptk` on the window.
 
+The **Advanced** tab is an AI agent for what plugins cannot do alone: studying
+an unknown engine or file format, finding why an export fails, and small
+fixes. It uses the Claude API with your own key or sign-in (usage is billed to
+your account), sends only what it reads, never changes the game folder, and
+asks before it edits, exports or runs a command.
+
 ```bash
 cargo run --release -p ptk-gui
 ```

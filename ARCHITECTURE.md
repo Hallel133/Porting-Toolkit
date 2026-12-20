@@ -39,6 +39,7 @@ Porting Toolkit has two halves:
 | `crates/ptk-core/src/market.rs` | Marketplace index, SHA-256 checked downloads, publishing |
 | `crates/ptk-core/src/banner.rs` | The wordmark art, shared by the CLI banner and the GUI |
 | `crates/ptk-gui` | Desktop app (egui 0.33 + eframe/glow, rfd dialogs) |
+| `crates/ptk-agent` | The Advanced tab's AI agent: Claude API loop, tools limited to the project and the game, approvals |
 | `engine/ptk_engine` | Python engine (standard library only, 3.11+) |
 | `fixtures/games` | Fake game folders (empty files with the right names) |
 | `tools/gen_banner.py` | Generator of the banner art |

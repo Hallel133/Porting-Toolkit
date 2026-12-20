@@ -41,16 +41,19 @@ pub enum View {
     Overview,
     Scan,
     Export,
+    /// The AI agent.
+    Advanced,
 }
 
 impl View {
-    pub const ALL: [View; 6] = [
+    pub const ALL: [View; 7] = [
         View::Projects,
         View::Marketplace,
         View::Settings,
         View::Overview,
         View::Scan,
         View::Export,
+        View::Advanced,
     ];
     /// The open game's pages. Its advanced options live on the Game page.
     pub const WORKSPACE: [View; 3] = [View::Overview, View::Scan, View::Export];
@@ -63,6 +66,7 @@ impl View {
             View::Overview => "🏠",
             View::Scan => "🔍",
             View::Export => "📦",
+            View::Advanced => "💬",
         }
     }
 
@@ -74,6 +78,7 @@ impl View {
             View::Overview => "Game",
             View::Scan => "Scan",
             View::Export => "Export",
+            View::Advanced => "Advanced",
         }
     }
 
@@ -83,6 +88,7 @@ impl View {
             "home" | "welcome" => Some(View::Projects),
             "project" | "overview" | "options" => Some(View::Overview),
             "share" => Some(View::Export),
+            "agent" | "advance" => Some(View::Advanced),
             "plugins" | "market" | "installed" => Some(View::Marketplace),
             "doctor" | "targets" | "about" | "sources" => Some(View::Settings),
             _ => None,
@@ -298,6 +304,8 @@ pub struct Config {
     /// `--plugin PATH`: check this plugin folder once the list is loaded.
     pub check_plugin: Option<PathBuf>,
     pub project: Option<PathBuf>,
+    /// `--ask TEXT`: the Advanced tab sends this message at the start.
+    pub ask: Option<String>,
     pub game: Option<PathBuf>,
     /// Start the job of the first view (scan, doctor, plugin list).
     pub auto_run: bool,
@@ -391,6 +399,8 @@ pub struct App {
     pub server: Option<ptk_core::serve::Server>,
     /// App-wide defaults (Settings → Defaults) and the saved copy.
     pub app_settings: ptk_core::settings::AppSettings,
+    /// The Advanced tab.
+    pub agent: crate::agent_view::AgentPanel,
     pub app_settings_saved: ptk_core::settings::AppSettings,
     /// Marketplace posters by URL: `None` while downloading or if it failed.
     pub posters: std::collections::HashMap<String, Option<PathBuf>>,
@@ -519,6 +529,7 @@ impl App {
             project_edit: None,
             save_error: None,
             settings_edit: None,
+            agent: crate::agent_view::AgentPanel::new(config.ask),
             tx,
             rx,
             menu_rx,
@@ -734,16 +745,16 @@ impl App {
             }
             _ => self.project_edit = None,
         }
-        if let Some((_, at)) = &self.project_edit {
-            if self.save_error.is_none() {
-                let elapsed = now.duration_since(*at);
-                if elapsed >= AUTOSAVE_DELAY {
-                    if let Err(e) = self.write_project() {
-                        self.save_error = Some(e);
-                    }
-                } else {
-                    wait = Some(AUTOSAVE_DELAY - elapsed);
+        if let Some((_, at)) = &self.project_edit
+            && self.save_error.is_none()
+        {
+            let elapsed = now.duration_since(*at);
+            if elapsed >= AUTOSAVE_DELAY {
+                if let Err(e) = self.write_project() {
+                    self.save_error = Some(e);
                 }
+            } else {
+                wait = Some(AUTOSAVE_DELAY - elapsed);
             }
         }
         if self.app_settings != self.app_settings_saved {
@@ -773,6 +784,17 @@ impl App {
         }
         if let Some(w) = wait {
             ctx.request_repaint_after(w);
+        }
+    }
+
+    /// Reads ptk.json again after something else (the agent) changed it.
+    pub fn reload_project(&mut self) {
+        if let Some(p) = &mut self.project
+            && let Ok(m) = Manifest::load(&p.dir)
+        {
+            p.saved = m.clone();
+            p.manifest = m;
+            p.authors_text = p.manifest.authors.join(", ");
         }
     }
 
@@ -1996,6 +2018,9 @@ impl App {
                         .show(ui, |ui| self.projects_page(ui));
                     return;
                 }
+                if self.view == View::Advanced {
+                    return self.agent_page(ui);
+                }
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -2032,6 +2057,9 @@ impl App {
             self.fallback_menu(ui);
 
             // No logo: the product name in type (design system).
+            if pal().classic {
+                widgets::logo(ui, 28.0);
+            }
             ui.label(
                 RichText::new(if width >= 760.0 {
                     "Porting Toolkit"
@@ -2043,7 +2071,7 @@ impl App {
                 .color(pal().text),
             );
             ui.add_space(14.0);
-            for view in [View::Projects, View::Marketplace] {
+            for view in [View::Projects, View::Marketplace, View::Advanced] {
                 if widgets::tab(ui, view.icon(), view.title(), self.view == view, true)
                     .on_hover_text(Command::Go(view).shortcut_text())
                     .clicked()
@@ -2334,7 +2362,9 @@ impl App {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
         if let Some(path) = self.screenshot.clone() {
-            let ready = self.busy.is_none() && self.created.elapsed() > Duration::from_millis(1500);
+            let ready = self.busy.is_none()
+                && !self.agent.busy()
+                && self.created.elapsed() > Duration::from_millis(1500);
             if ready && !self.screenshot_requested {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
                 self.screenshot_requested = true;
@@ -2436,6 +2466,8 @@ fn clipboard_text() -> Option<String> {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.poll_agent(ctx);
+        crate::theme::set_look(ctx, self.app_settings.look.as_deref());
         self.layout(ctx);
         self.autosave(ctx);
         if ctx.input(|i| i.viewport().close_requested()) {

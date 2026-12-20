@@ -5,7 +5,7 @@ Read this first in every new session. The owner (Hallel133) writes in Hebrew: **
 ## What this repo is
 A community tool to manage, convert, export and import game projects between platforms. macOS first. Not part of Grand-V (it lives next to it, in `~/porting-toolkit`).
 
-- Rust workspace: `crates/ptk-core` (manifest, targets, `.ptk` pack/unpack, verify, hashing, engine RPC client, plus shared operations `scan`/`project`/`doctor`/`plugins`/`banner`), `crates/ptk-cli` (binary `ptk`, clap), `crates/ptk-gui` (binary `ptk-gui`, egui 0.33 desktop app).
+- Rust workspace: `crates/ptk-core` (manifest, targets, `.ptk` pack/unpack, verify, hashing, engine RPC client, plus shared operations `scan`/`project`/`doctor`/`plugins`/`banner`), `crates/ptk-cli` (binary `ptk`, clap), `crates/ptk-gui` (binary `ptk-gui`, egui 0.33 desktop app), `crates/ptk-agent` (the Advanced tab's Claude agent).
 - Python engine: `engine/ptk_engine` (uv + pytest, standard library only, Python 3.11+). Detection, plugin validation and the plugin runtime (`runtime.py` → `host.py`, API in `api.py`, format readers in `formats/`); Rust runs it as a subprocess over JSON-RPC on stdin/stdout.
 - Built-in plugins: `engine/plugins/*` (12, API 2). Marketplace (installable, **not built in, not shipped**) runtime plugins: `marketplace/plugins/*` (30, incl. ps5-import).
 - Engine catalog: `engine/ptk_engine/data/engines.json` (189 entries: status, runtime, plugin, detection rules, samples), read by `signatures.py` and by Rust `routes.rs` (`include_str!`). Edit the JSON, then `python3 tools/gen_engines_doc.py` (a test checks `docs/engines.md` is current).
@@ -27,7 +27,7 @@ A community tool to manage, convert, export and import game projects between pla
 ## Commands
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"          # cargo is not on the default PATH on the owner's Mac
-cargo test --workspace                        # 93 Rust tests, starts the real Python engine
+cargo test --workspace                        # 109 Rust tests, starts the real Python engine
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 (cd engine && uv run pytest)                  # 537 Python tests (+1 skipped; compiles the Swift wrapper on macOS; builds a real APK when the Android SDK is installed)
@@ -221,3 +221,14 @@ The owner pasted a v1.0 prompt (v2 pipeline detect/stage/convert/package, APFS c
 - Deliberately denser than the system (which targets phones): controls 34px instead of 44, body 14 instead of 16. Text fields share the 13px button radius (egui has no separate input radius).
 - No logo and no gradients (the system says so): the header shows "Porting Toolkit" in type; `widgets::wordmark` is now text. `widgets::primary` is the one primary button (primary/hover/pressed/disabled fills, focus ring); `widgets::segmented` shows the current item with the primary fill.
 - Not changed: emoji icons and Title Case labels (the system asks for sentence case and no emoji). Screenshots were only sent to the owner, not committed (they show local paths).
+
+## Done (2026-12-20, Advanced tab: AI agent; New/Classic look)
+- **Look:** Settings > Defaults > Look switches between the design system (default) and Classic, the old navy palette, radii and logo (`AppSettings::look`, `theme::CLASSIC`, `theme::set_look`). `Palette` now holds the radii, card padding and control height too.
+- **Agent** (`crates/ptk-agent`): official Rust SDK `anthropic` 0.3 (beta; needs Rust 1.94.1, so `rust-version` went up), Messages API with its own loop in the app, one thread per conversation. Chosen over Managed Agents because it works on local games and asks the user before acting. Default `claude-opus-5-5`, effort high; server-side refusal fallbacks and compaction are on. History is append only (thinking blocks and the cache depend on it).
+  - Paths are virtual: `project/...` (writes need approval; old copies in `.agent-backups/`, never packed) and `game/...` (always read only). Links that lead outside are refused. Real paths are replaced before anything is sent.
+  - Modes: Read only, Ask first, Auto edits. `run_command` and `export_project` ask every time in every mode. On macOS commands run under `sandbox-exec`: no network, writes only to the project and the temporary folder. Other systems have no sandbox (the card says so).
+  - Credentials: key typed in the app (Keychain / Credential Manager via `keyring`), else `ANTHROPIC_API_KEY`, else an `ant auth login` profile. Never in a settings file. `PTK_HOME` set: the keychain is not read (tests, screenshots).
+  - The instructions are in `src/prompt.md`; they rule out bypassing DRM, encryption, ownership checks and anti-cheat. Keep that.
+- **GUI:** `agent_view.rs` (conversation, approval cards, connection) and `bidi.rs`, which rearranges finished egui galleys for Hebrew (egui has no right-to-left support); used in the agent tab only. `ptk-gui --ask TEXT` sends a message at the start (screenshots, with `ANTHROPIC_BASE_URL` at a fake server).
+- **Not verified:** no request was ever sent to the real API (no key on this Mac; only the SDK's mock and a fake local server), and typing Hebrew in the message box was not tried by hand.
+- The repo now lives on the slow external drive (about 41 MB/s): set `CARGO_TARGET_DIR` to a folder on the internal drive, and `CARGO_PROFILE_DEV_DEBUG=0`. The agent's tests then take about a minute instead of over ten.

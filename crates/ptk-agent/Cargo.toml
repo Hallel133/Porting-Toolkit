@@ -1,0 +1,28 @@
+[package]
+name = "ptk-agent"
+description = "Porting Toolkit's AI agent: Claude API loop, project tools and approvals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anthropic = "0.3.0"
+ptk-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "sync", "time", "macros"] }
+walkdir.workspace = true
+
+[dev-dependencies]
+anthropic = { version = "0.3.0", features = ["test-util"] }
+tempfile.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }

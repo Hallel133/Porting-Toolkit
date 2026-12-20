@@ -9,7 +9,9 @@
 //! verify); `--screenshot` saves the window once that work is done and
 //! closes; `--smoke` opens the window for three seconds.
 
+mod agent_view;
 mod app;
+mod bidi;
 mod menu;
 mod theme;
 mod views;
@@ -21,7 +23,7 @@ use eframe::egui;
 
 use app::{App, Config, View};
 
-const USAGE: &str = "usage: ptk-gui [--view home|project|scan|options|share|plugins|installed|targets|doctor|about] [--project DIR] [--game DIR] [--plugin DIR] [--run] [--screenshot FILE.png] [--scroll-bottom] [--smoke] [--size WxH]";
+const USAGE: &str = "usage: ptk-gui [--view home|project|scan|options|share|plugins|installed|targets|doctor|about] [--project DIR] [--game DIR] [--plugin DIR] [--ask TEXT] [--run] [--screenshot FILE.png] [--scroll-bottom] [--smoke] [--size WxH]";
 
 fn parse_args(args: impl Iterator<Item = String>) -> Result<(Config, [f32; 2]), String> {
     let mut config = Config::default();
@@ -35,6 +37,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<(Config, [f32; 2]), 
                 config.view = Some(View::parse(&v).ok_or(format!("unknown view {v:?}"))?);
                 config.installed_tab = v.eq_ignore_ascii_case("installed");
                 config.sources_tab = v.eq_ignore_ascii_case("sources");
+            }
+            "--ask" => {
+                config.ask = Some(value("--ask")?);
+                config.view = Some(app::View::Advanced);
             }
             "--project" => config.project = Some(PathBuf::from(value("--project")?)),
             "--game" => config.game = Some(PathBuf::from(value("--game")?)),
